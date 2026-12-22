@@ -7,6 +7,8 @@
  */
 import { z } from 'zod'
 
+import { detailSchema } from './matchEvents'
+
 const str = z.string().optional()
 const num = z.number().optional()
 
@@ -43,7 +45,11 @@ export const standingsResponseSchema = z.object({
     .array(
       z.object({
         standings: z
-          .object({ entries: z.array(z.object({ team: teamSchema.optional(), stats: z.array(statSchema).optional() })).optional() })
+          .object({ entries: z.array(z.object({
+                  team: teamSchema.optional(),
+                  note: z.object({ description: str }).nullish(),
+                  stats: z.array(statSchema).optional(),
+                })).optional() })
           .optional(),
       }),
     )
@@ -77,7 +83,10 @@ export const eventSchema = z.object({
   competitions: z
     .array(
       z.object({
+        /** `false` while the kick-off time is a placeholder. */
+        timeValid: z.boolean().optional(),
         venue: z.object({ fullName: str, displayName: str }).optional(),
+        details: z.array(detailSchema).optional(),
         status: statusSchema.optional(),
         competitors: z.array(competitorSchema).optional(),
       }),

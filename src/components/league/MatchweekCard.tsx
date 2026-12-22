@@ -8,9 +8,14 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getCrestSources } from '@/lib/assetSources'
 import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
+import { calledOffKey } from '@/components/league/matchLabels'
+import { localDayKey } from '@/lib/matches'
 import { cn } from '@/lib/utils'
 import { createTeamCrest } from '@/lib/visualAssets'
 import type { Match, Team } from '@/services/types'
+
+/** Group key for games whose date is only a placeholder. */
+const TBD = 'tbd'
 
 function TeamCell({ team, align, emphasis }: { team: Team; align: 'left' | 'right'; emphasis: boolean }) {
   return (
@@ -51,7 +56,7 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
           match.status === 'LIVE' ? 'bg-live/12 font-bold text-live' : played ? 'bg-foreground/5 font-bold' : 'text-xs text-muted-foreground',
         )}
       >
-        {played ? `${match.homeScore}:${match.awayScore}` : match.status === 'POSTPONED' ? t('livePostponed') : timeFormat.format(new Date(match.utcDate))}
+        {played ? `${match.homeScore}:${match.awayScore}` : match.status === 'POSTPONED' ? t(calledOffKey(match.calledOff)) : match.timeTbd ? t('kickoffTbd') : timeFormat.format(new Date(match.utcDate))}
         {match.status === 'LIVE' ? <span className="sr-only"> ({t('liveShort')})</span> : null}
       </span>
       <TeamCell team={match.awayTeam} align="left" emphasis={!played || awayWon || !homeWon} />
@@ -60,15 +65,17 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
 }
 
 /**
- * Fixtures and results by round, built from the clubs' season schedules.
- * Rounds are time clusters (the feeds carry no matchday numbers), labelled
- * by their dates; arrows step through the season.
+ * Fixtures and results by matchday; arrows step through the season. Until the
+ * matchday numbers are known, rounds are date clusters. Games without a fixed
+ * kick-off are listed under their own heading, not under a placeholder date.
  */
 export function MatchweekCard({ matches }: { matches?: Match[] }) {
   const { t, locale } = useLocale()
   const weeks = useMemo(() => groupMatchweeks(matches ?? []), [matches])
-  const [picked, setPicked] = useState<number | null>(null)
-  const index = Math.min(picked ?? currentMatchweekIndex(weeks), weeks.length - 1)
+  // By id, not by position: the numbering changes once the matchdays arrive.
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const pickedIndex = weeks.findIndex((item) => item.id === pickedId)
+  const index = pickedIndex >= 0 ? pickedIndex : currentMatchweekIndex(weeks)
   const week = weeks[index]
 
   const intlLocale = locale === 'de' ? 'de-DE' : 'en-GB'
@@ -79,10 +86,10 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
   const days = useMemo(() => {
     const byDay = new Map<string, Match[]>()
     for (const match of week?.matches ?? []) {
-      const key = match.utcDate.slice(0, 10)
+      const key = match.timeTbd ? TBD : localDayKey(match.utcDate)
       byDay.set(key, [...(byDay.get(key) ?? []), match])
     }
-    return [...byDay.entries()]
+    return [...byDay.entries()].sort(([a], [b]) => Number(a === TBD) - Number(b === TBD))
   }, [week])
 
   return (
@@ -98,7 +105,7 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setPicked(Math.max(0, index - 1))}
+              onClick={() => setPickedId(weeks[Math.max(0, index - 1)]!.id)}
               disabled={index === 0}
               aria-label={t('previousRound')}
               className="flex size-11 items-center justify-center rounded-full border border-border/60 transition-colors hover:bg-foreground/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -107,13 +114,17 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
             </button>
             <p className="min-w-[8.5rem] text-center text-sm" aria-live="polite">
               <span className="block font-semibold">
-                {rangeFormat.formatRange(new Date(week.start), new Date(week.end))}
+                {week.matchday ? `${t('matchday')} ${week.matchday}` : rangeFormat.formatRange(new Date(week.start), new Date(week.end))}
               </span>
-              <span className="block text-xs text-muted-foreground">{t('roundOf', { index: index + 1, total: weeks.length })}</span>
+              <span className="block text-xs text-muted-foreground">
+                {week.matchday
+                  ? rangeFormat.formatRange(new Date(week.start), new Date(week.end))
+                  : t('roundOf', { index: index + 1, total: weeks.length })}
+              </span>
             </p>
             <button
               type="button"
-              onClick={() => setPicked(Math.min(weeks.length - 1, index + 1))}
+              onClick={() => setPickedId(weeks[Math.min(weeks.length - 1, index + 1)]!.id)}
               disabled={index >= weeks.length - 1}
               aria-label={t('nextRound')}
               className="flex size-11 items-center justify-center rounded-full border border-border/60 transition-colors hover:bg-foreground/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -131,7 +142,7 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
           {days.map(([day, dayMatches]) => (
             <div key={day}>
               <h3 className="border-b border-border/60 pb-1 text-xs font-semibold uppercase tracking-eyebrow text-muted-foreground">
-                {dayFormat.format(new Date(`${day}T12:00:00Z`))}
+                {day === TBD ? t('datesTbdHeading') : dayFormat.format(new Date(`${day}T12:00:00`))}
               </h3>
               <ul className="divide-y divide-border/40">
                 {dayMatches.map((match) => (

@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 
+import { clubNameOverride } from '@/lib/clubNames'
 import { fetchLiveJson } from '@/services/net/liveClient'
 import type { LeagueId } from '@/services/types'
 
@@ -51,7 +52,7 @@ export async function searchFootball(query: string, signal?: AbortSignal): Promi
     teams: teams.flatMap((item): SearchHit[] => {
       const leagueId = leagueBySlug.get(item.league ?? '')
       if (!leagueId || !item.id || !item.displayName) return []
-      return [{ kind: 'team', id: item.id, name: item.displayName, leagueId, image: item.logos?.[0]?.href }]
+      return [{ kind: 'team', id: item.id, name: clubNameOverride(item.id)?.name ?? item.displayName, leagueId, image: item.logos?.[0]?.href }]
     }),
     players: players.flatMap((item): SearchHit[] => {
       if (!item.id || !item.displayName || item.isActive === false) return []

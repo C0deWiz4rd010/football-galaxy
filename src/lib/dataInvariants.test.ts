@@ -32,6 +32,11 @@ describe('standingsIssues', () => {
     expect(standingsIssues('bundesliga', consistent)).toEqual([])
   })
 
+  it('accepts a points deduction the feed reports', () => {
+    const deducted = consistent.map((entry, index) => (index === 0 ? { ...entry, points: 1, deduction: 2 } : entry))
+    expect(standingsIssues('bundesliga', deducted)).toEqual([])
+  })
+
   it('reports broken arithmetic and a wrong team count', () => {
     const broken = consistent.slice(0, 17).map((entry, index) => (index === 0 ? { ...entry, points: 4 } : entry))
     const issues = standingsIssues('bundesliga', broken)

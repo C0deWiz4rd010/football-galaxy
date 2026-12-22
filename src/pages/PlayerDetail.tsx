@@ -23,6 +23,7 @@ import { useLeagueSummary, usePlayer, useTeam, useTeamMatches } from '@/hooks/qu
 import { isNotFoundError } from '@/services/errors'
 import { useFavorites } from '@/hooks/useFavorites'
 import { isLeagueId } from '@/lib/leagues'
+import { splitMatches } from '@/lib/matches'
 import type { Player } from '@/services/types'
 import { formLabelKey, getFormScore, traitKey } from '@/lib/player-ratings'
 import { useEntityTitle } from '@/app/documentMeta'
@@ -50,7 +51,7 @@ function FavoriteHeartButton({ player }: { player: Player }) {
 }
 
 export default function PlayerDetail() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const params = useParams()
   const leagueId = isLeagueId(params.leagueId) ? params.leagueId : undefined
   const playerId = params.playerId
@@ -70,9 +71,8 @@ export default function PlayerDetail() {
     }
 
     // Next fixture first, then the latest results, newest first.
-    const next = matches.filter((match) => match.status !== 'FINISHED').slice(0, 1)
-    const recent = matches.filter((match) => match.status === 'FINISHED').reverse()
-    return [...next, ...recent]
+    const { upcoming, results } = splitMatches(matches)
+    return [...upcoming.slice(0, 1), ...results]
   }, [matches, player])
 
   if (!enabled || notFound) {
@@ -192,7 +192,7 @@ export default function PlayerDetail() {
                     {t('appearancesLabel')}
                   </p>
                   <p className="mt-2 text-lg font-semibold tabular-nums">
-                    {player.stats.appearances.toLocaleString()}
+                    {player.stats.appearances.toLocaleString(locale)}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {player.stats.appearances > 0

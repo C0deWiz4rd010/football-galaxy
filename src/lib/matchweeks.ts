@@ -2,6 +2,9 @@ import type { Match } from '@/services/types'
 
 export interface Matchweek {
   id: string
+  /** Official number; undefined when the round is only a cluster of dates. */
+  matchday?: number
+  /** First and last kick-off of the round's main block (postponed games excluded). */
   start: string
   end: string
   matches: Match[]
@@ -9,17 +12,28 @@ export interface Matchweek {
 
 /** Matches more than this far apart belong to different rounds. */
 const ROUND_GAP_MS = 40 * 60 * 60 * 1000
+/** A game this far from its round's median date was brought forward or made up. */
+const ROUND_SPAN_MS = 4 * 24 * 60 * 60 * 1000
 
-/**
- * Groups a season's matches into rounds by kick-off time. The free feeds do
- * not carry matchday numbers, so rounds are the clusters of matches that sit
- * close together in time (a weekend, a midweek round).
- */
-export function groupMatchweeks(matches: Match[]): Matchweek[] {
-  const sorted = [...matches].sort((a, b) => a.utcDate.localeCompare(b.utcDate))
+const byDate = (a: Match, b: Match) => a.utcDate.localeCompare(b.utcDate)
+
+function byMatchday(matches: Match[]): Matchweek[] {
+  const rounds = new Map<number, Match[]>()
+  for (const match of matches) rounds.set(match.matchday, [...(rounds.get(match.matchday) ?? []), match])
+  return [...rounds.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([matchday, round]) => {
+      const median = Date.parse(round[Math.floor(round.length / 2)]!.utcDate)
+      const main = round.filter((match) => Math.abs(Date.parse(match.utcDate) - median) <= ROUND_SPAN_MS)
+      return { id: `matchday-${matchday}`, matchday, start: main[0]!.utcDate, end: main.at(-1)!.utcDate, matches: round }
+    })
+}
+
+/** Without matchday numbers, rounds are matches close together in time. */
+function byCluster(matches: Match[]): Matchweek[] {
   const weeks: Matchweek[] = []
   let previous = -Infinity
-  for (const match of sorted) {
+  for (const match of matches) {
     const time = Date.parse(match.utcDate)
     const current = weeks[weeks.length - 1]
     if (!current || time - previous > ROUND_GAP_MS) {
@@ -31,6 +45,12 @@ export function groupMatchweeks(matches: Match[]): Matchweek[] {
     previous = time
   }
   return weeks
+}
+
+/** Groups a season's matches into official matchdays, or date clusters when any number is missing. */
+export function groupMatchweeks(matches: Match[]): Matchweek[] {
+  const sorted = [...matches].sort(byDate)
+  return sorted.every((match) => match.matchday > 0) ? byMatchday(sorted) : byCluster(sorted)
 }
 
 /** The round to open first: the one in progress or next up, else the latest. */

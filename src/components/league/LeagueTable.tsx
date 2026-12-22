@@ -20,7 +20,7 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery'
 import { getCrestSources } from '@/lib/assetSources'
 import type { MessageKey } from '@/i18n/de'
-import { type Zone, zoneOf, zonesIn } from '@/lib/tableZones'
+import { tableZones, type Zone, zonesIn } from '@/lib/tableZones'
 import { cn } from '@/lib/utils'
 import { createTeamCrest } from '@/lib/visualAssets'
 import type { Standing } from '@/services/types'
@@ -28,6 +28,8 @@ import type { Standing } from '@/services/types'
 const zoneBar: Record<Zone, string> = {
   ucl: 'bg-zone-ucl',
   'ucl-q': 'bg-zone-ucl/50',
+  uel: 'bg-zone-uel',
+  uecl: 'bg-zone-uecl',
   playoff: 'bg-zone-rel/50',
   rel: 'bg-zone-rel',
 }
@@ -35,11 +37,11 @@ const zoneBar: Record<Zone, string> = {
 const zoneLegend: Record<Zone, MessageKey> = {
   ucl: 'championsLeagueLegend',
   'ucl-q': 'championsLeagueQualifierLegend',
+  uel: 'europaLeagueLegend',
+  uecl: 'conferenceLeagueLegend',
   playoff: 'relegationPlayoffLegend',
   rel: 'relegationLegend',
 }
-
-const zoneFor = (standing: Standing, total: number) => zoneOf(standing.leagueId, standing.position, total)
 
 function Crest({ standing, size }: { standing: Standing; size: number }) {
   return (
@@ -61,6 +63,16 @@ function Crest({ standing, size }: { standing: Standing; size: number }) {
 
 const teamHref = (standing: Standing) => `/${standing.leagueId}/team/${standing.team.id}`
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
+
+/** Points, starred when the league took some away (explained below the table). */
+function Points({ standing }: { standing: Standing }) {
+  return (
+    <>
+      {standing.points}
+      {standing.deduction ? <sup className="text-danger-fg">*</sup> : null}
+    </>
+  )
+}
 
 /** Phone row: one tappable link per club, zone bar, points prominent. */
 const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standing: Standing; zone?: Zone; favorite: boolean }) {
@@ -93,7 +105,9 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standi
             {standing.form.length ? <FormDots form={standing.form.slice(-5)} className="ml-auto" /> : null}
           </span>
         </span>
-        <span className="w-9 shrink-0 text-right font-mono text-lg font-bold tabular-nums">{standing.points}</span>
+        <span className="w-9 shrink-0 text-right font-mono text-lg font-bold tabular-nums">
+          <Points standing={standing} />
+        </span>
       </Link>
     </li>
   )
@@ -102,7 +116,7 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standi
 /** Columns that only fit from `lg` up; md keeps the essentials. */
 const wideOnly = new Set(['won', 'drawn', 'lost', 'goals'])
 
-function DesktopTable({ standings }: { standings: Standing[] }) {
+function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<string, Zone> }) {
   const favorites = useFavorites()
   const { t } = useLocale()
   const [sorting, setSorting] = useState<SortingState>([])
@@ -139,7 +153,12 @@ function DesktopTable({ standings }: { standings: Standing[] }) {
         cell: ({ row }) => `${row.original.goalsFor}:${row.original.goalsAgainst}`,
       },
       { accessorKey: 'goalDifference', header: t('gdShort'), cell: ({ getValue }) => signed(getValue<number>()) },
-      { accessorKey: 'points', header: t('pointsShort'), sortDescFirst: true },
+      {
+        accessorKey: 'points',
+        header: t('pointsShort'),
+        sortDescFirst: true,
+        cell: ({ row }) => <Points standing={row.original} />,
+      },
       {
         id: 'form',
         header: t('formShort'),
@@ -175,7 +194,7 @@ function DesktopTable({ standings }: { standings: Standing[] }) {
                     key={header.id}
                     scope="col"
                     aria-sort={canSort ? (sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none') : undefined}
-                    className={cn('h-10 px-2 text-xs first:pl-3 last:pr-3', wideOnly.has(header.column.id) && 'hidden lg:table-cell')}
+                    className={cn('h-10 px-1.5 text-xs first:pl-3 last:pr-3', wideOnly.has(header.column.id) && 'hidden lg:table-cell')}
                   >
                     {canSort ? (
                       <button
@@ -197,7 +216,7 @@ function DesktopTable({ standings }: { standings: Standing[] }) {
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => {
-            const zone = zoneFor(row.original, standings.length)
+            const zone = zones.get(row.original.team.id)
             return (
               <TableRow
                 key={row.id}
@@ -210,7 +229,7 @@ function DesktopTable({ standings }: { standings: Standing[] }) {
                   <TableCell
                     key={cell.id}
                     className={cn(
-                      'px-2 py-2.5 tabular-nums first:pl-3 last:pr-3',
+                      'px-1.5 py-2.5 tabular-nums first:pl-3 last:pr-3',
                       wideOnly.has(cell.column.id) && 'hidden lg:table-cell',
                       cell.column.id === 'points' && 'font-bold',
                       cell.column.id === 'team' && 'max-w-[14rem]',
@@ -235,10 +254,12 @@ function DesktopTable({ standings }: { standings: Standing[] }) {
  * links; phones get a compact list. Only the variant for the current viewport
  * is mounted.
  */
-export function LeagueTable({ standings }: { standings: Standing[] }) {
+export function LeagueTable({ standings, mismatches = [] }: { standings: Standing[]; mismatches?: Standing[] }) {
   const favorites = useFavorites()
   const { t } = useLocale()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  const zones = useMemo(() => tableZones(standings), [standings])
+  const deductions = standings.filter((standing) => standing.deduction)
 
   return (
     <section className="stat-card" aria-labelledby="league-table-heading">
@@ -251,19 +272,24 @@ export function LeagueTable({ standings }: { standings: Standing[] }) {
         </div>
         <span className="hidden max-w-xs text-xs text-muted-foreground xl:block">{t('standingsTableHint')}</span>
       </div>
+      {mismatches.length ? (
+        <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-fg">
+          {t('tableSyncing', { clubs: mismatches.slice(0, 4).map((row) => row.team.name).join(', ') + (mismatches.length > 4 ? ' …' : '') })}
+        </p>
+      ) : null}
       {standings.length === 0 ? (
         <EmptyState title={t('noStandingsAvailable')} description={t('standingsWillAppear')} className="min-h-0 border-0 p-0" />
       ) : (
         <>
           {isDesktop ? (
-            <DesktopTable standings={standings} />
+            <DesktopTable standings={standings} zones={zones} />
           ) : (
             <ol className="-mx-1 divide-y divide-border/50" aria-label={t('fullStandings')}>
               {standings.map((standing) => (
                 <MobileRow
                   key={standing.id}
                   standing={standing}
-                  zone={zoneFor(standing, standings.length)}
+                  zone={zones.get(standing.team.id)}
                   favorite={favorites.isTeamFavorite(standing.team.id)}
                 />
               ))}
@@ -274,7 +300,7 @@ export function LeagueTable({ standings }: { standings: Standing[] }) {
               <span className="font-semibold text-foreground/80">{t('tableLegend')}: </span>
               {t('tableAbbrevLegend')}
             </p>
-            {zonesIn(standings[0]!.leagueId).map((zone) => (
+            {zonesIn(zones).map((zone) => (
               <p key={zone} className="flex items-center gap-2">
                 <span aria-hidden className={cn('h-4 w-1 shrink-0 rounded-full', zoneBar[zone])} />
                 {t(zoneLegend[zone])}
@@ -294,6 +320,12 @@ export function LeagueTable({ standings }: { standings: Standing[] }) {
               />
               {t('formLegend')}
             </p>
+            {zones.size ? <p className="sm:col-span-2 xl:col-span-4">{t('zonesProvisional')}</p> : null}
+            {deductions.map((row) => (
+              <p key={row.id} className="sm:col-span-2 xl:col-span-4">
+                <span className="text-danger-fg">*</span> {t('pointsDeducted', { club: row.team.name, count: row.deduction! })}
+              </p>
+            ))}
           </div>
         </>
       )}

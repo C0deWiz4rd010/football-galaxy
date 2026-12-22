@@ -55,6 +55,8 @@
 
     /* Table zones: Champions League places and relegation. */
     --zone-ucl: 217 91% 58%;
+    --zone-uel: 28 92% 54%;
+    --zone-uecl: 160 60% 42%;
     --zone-rel: 0 80% 58%;
 
     /* World Cup host-nation accents. */

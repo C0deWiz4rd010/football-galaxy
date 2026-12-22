@@ -34,6 +34,8 @@ import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { getLeague, isLeagueId, leagueCountryKey } from '@/lib/leagues'
 import { cn, formatDateTime, formatRelativeTime } from '@/lib/utils'
 import { createLeagueLogo, createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
+import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
+import { tableMismatches } from '@/lib/tableConsistency'
 import type { Standing } from '@/services/types'
 
 function getFormPoints(standing: Standing) {
@@ -104,6 +106,12 @@ export default function LeagueDashboard() {
     () => withRecentForm(data?.standings ?? [], seasonMatches),
     [data?.standings, seasonMatches],
   )
+  // The official matchday once its numbers are in; the table-based estimate until then.
+  const officialMatchday = useMemo(() => {
+    const weeks = groupMatchweeks(seasonMatches ?? [])
+    return weeks[currentMatchweekIndex(weeks)]?.matchday
+  }, [seasonMatches])
+  const mismatches = useMemo(() => tableMismatches(leagueId, data?.standings ?? [], seasonMatches), [leagueId, data?.standings, seasonMatches])
   const league = data?.league ?? getLeague(leagueId)
 
   if (!validLeague) {
@@ -157,6 +165,7 @@ export default function LeagueDashboard() {
     : isCurrent
       ? t('freshCurrent')
       : t('freshAsOf', { time: formatDateTime(new Date(freshnessMs).toISOString()) })
+  const matchday = officialMatchday ?? data.season.currentMatchday
   const leader = standings[0]
   const topAttack = standings.length > 0
     ? [...standings].sort((left, right) => right.goalsFor - left.goalsFor)[0]
@@ -210,8 +219,8 @@ export default function LeagueDashboard() {
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge>{data.season.label}</Badge>
-              {typeof data.season.currentMatchday === 'number' ? (
-                <Badge variant="outline">{t('matchday')} {data.season.currentMatchday}</Badge>
+              {typeof matchday === 'number' ? (
+                <Badge variant="outline">{t('matchday')} {matchday}</Badge>
               ) : null}
               {freshnessAt ? (
                 <span>{t('updated')} {formatRelativeTime(freshnessAt, now)}</span>
@@ -223,7 +232,7 @@ export default function LeagueDashboard() {
             <SummaryStat
               label={t('leader')}
               team={leader ? leader.team.shortName : t('noStandings')}
-              stat={leader ? `${leader.points} Pts` : '-'}
+              stat={leader ? `${leader.points} ${t('pointsShort')}` : '-'}
               icon={<Star className="h-4 w-4" />}
               tone="primary"
             />
@@ -252,7 +261,7 @@ export default function LeagueDashboard() {
         </StaggerGridItem>
 
         <StaggerGridItem as="section" className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
-          <LeagueTable standings={standings} />
+          <LeagueTable standings={standings} mismatches={mismatches} />
 
           <aside className="grid gap-3 self-start">
             <div className="stat-card overflow-hidden p-3">

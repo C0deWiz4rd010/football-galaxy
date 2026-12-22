@@ -77,6 +77,7 @@ vanish in light mode.
 | `info` | `212 85% 44%` / `212 92% 66%` | `212 85% 36%` / `210 92% 80%` | neutral highlights, 2nd series |
 | `live` | `350 85% 52%` / `350 90% 64%` | — | live pulse |
 | `zone-ucl` / `zone-rel` | `217 91% 58%` / `0 80% 58%` | — | table zones |
+| `zone-uel` / `zone-uecl` | see `src/index.css` | — | Europa League / Conference League places; always named in the legend, never colour alone |
 
 ### 3.3 Data-driven colours (clubs, leagues)
 

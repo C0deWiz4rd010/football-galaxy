@@ -39,8 +39,15 @@ function readInitialLocale(): Locale {
   }
 }
 
+/** Date helpers read the language from <html lang>, so it must be set before the next render. */
+function applyLanguage(locale: Locale) {
+  if (typeof document !== 'undefined') document.documentElement.lang = locale
+  return locale
+}
+
 export function LocaleProvider({ children }: PropsWithChildren) {
-  const [locale, setLocale] = useState<Locale>(readInitialLocale)
+  const [locale, setLocaleState] = useState<Locale>(() => applyLanguage(readInitialLocale()))
+  const setLocale = useCallback((next: Locale) => setLocaleState(applyLanguage(next)), [])
 
   useEffect(() => {
     try {
@@ -48,7 +55,6 @@ export function LocaleProvider({ children }: PropsWithChildren) {
     } catch {
       // Not persisted; the choice still applies for this visit.
     }
-    document.documentElement.lang = locale === 'de' ? 'de' : 'en'
   }, [locale])
 
   const t = useCallback(
@@ -64,7 +70,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<LocaleContextValue>(
     () => ({ locale, setLocale, t }),
-    [locale, t],
+    [locale, setLocale, t],
   )
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>

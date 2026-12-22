@@ -12,8 +12,10 @@
  * - player page: one athlete lookup plus that club's (cached) roster.
  */
 import { leagues } from '@/lib/leagues'
+import { clubNameOverride } from '@/lib/clubNames'
 import { standingsIssues } from '@/lib/dataInvariants'
 import { currentMatchdayFromTable, currentSeasonId, seasonInfo, seasonStartYear } from '@/lib/season'
+import { zoneFromNote } from '@/lib/tableZones'
 import { createTeamCrest } from '@/lib/visualAssets'
 import { LiveHttpError, fetchLiveJson, wasServedStale } from '@/services/net/liveClient'
 import { createPromiseCache } from '@/services/net/promiseCache'
@@ -23,6 +25,7 @@ import { withWikidataPortrait } from '@/services/wikidata'
 import { NotFoundError } from '../errors'
 import type { Assist, FormResult, LeagueId, LeaguePlayer, LeagueSummary, LeagueSummaryPart, Match, Player, Scorer, Squad, Standing, Team } from '../types'
 
+import { calledOffReason, mapMatchEvents } from './matchEvents'
 import { espnAthleteId, mapLeader, mapRosterAthlete } from './players'
 import {
   athleteResponseSchema,
@@ -67,10 +70,11 @@ const hexColor = (color: string | undefined, fallback?: string) =>
 
 function mapTeam(raw: EspnTeam, leagueId: LeagueId, index: number): Team | null {
   if (!raw.id) return null
-  const name = raw.displayName ?? raw.name ?? raw.shortDisplayName
+  const override = clubNameOverride(raw.id)
+  const name = override?.name ?? raw.displayName ?? raw.name ?? raw.shortDisplayName
   if (!name) return null
   const league = leagueConfig(leagueId)
-  const shortName = raw.abbreviation ?? raw.shortDisplayName ?? name.slice(0, 3).toUpperCase()
+  const shortName = override?.abbreviation ?? raw.abbreviation ?? raw.shortDisplayName ?? name.slice(0, 3).toUpperCase()
   const logo = raw.logos?.find((item) => item.href && !item.rel?.includes('dark'))?.href ?? raw.logo
   const crestSources = logo ? [logo] : []
   return {
@@ -86,19 +90,24 @@ function mapTeam(raw: EspnTeam, leagueId: LeagueId, index: number): Team | null 
   }
 }
 
-function statOf(entry: EspnStandingEntry, ...names: string[]): number {
-  for (const name of names) {
-    const stat = entry.stats?.find((item) => item.name === name || item.type === name.toLowerCase())
-    if (!stat) continue
-    if (typeof stat.value === 'number' && Number.isFinite(stat.value)) return stat.value
-    const parsed = Number(stat.displayValue)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return 0
+function optionalStat(entry: EspnStandingEntry, name: string): number | undefined {
+  const stat = entry.stats?.find((item) => item.name === name || item.type === name.toLowerCase())
+  if (typeof stat?.value === 'number' && Number.isFinite(stat.value)) return stat.value
+  if (!stat?.displayValue?.trim()) return undefined
+  const parsed = Number(stat.displayValue)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+/** A missing column fails the source (the next one is tried) instead of reading as 0. */
+function statOf(entry: EspnStandingEntry, name: string): number {
+  const value = optionalStat(entry, name)
+  if (value === undefined) throw new Error(`ESPN table has no "${name}" for ${entry.team?.displayName ?? entry.team?.id ?? 'a club'}.`)
+  return value
 }
 
 function mapStanding(entry: EspnStandingEntry, team: Team, leagueId: LeagueId, index: number): Standing {
-  const rank = statOf(entry, 'rank')
+  const rank = optionalStat(entry, 'rank') ?? 0
+  const deduction = Math.abs(optionalStat(entry, 'deductions') ?? 0)
   return {
     id: `${team.id}-standing`,
     leagueId,
@@ -112,6 +121,8 @@ function mapStanding(entry: EspnStandingEntry, team: Team, leagueId: LeagueId, i
     goalsAgainst: statOf(entry, 'pointsAgainst'),
     goalDifference: statOf(entry, 'pointDifferential'),
     points: statOf(entry, 'points'),
+    zone: zoneFromNote(entry.note?.description),
+    ...(deduction ? { deduction } : {}),
     form: [],
   }
 }
@@ -127,7 +138,7 @@ function scoreOf(raw: unknown): number | undefined {
   return undefined
 }
 
-export function mapEvent(event: EspnEvent, leagueId: LeagueId, teamsById: Map<string, Team>): Match | null {
+export function mapEvent(event: EspnEvent, leagueId: LeagueId, teamsById: Map<string, Team>, { withEvents = false } = {}): Match | null {
   const competition = event.competitions?.[0]
   const competitors = competition?.competitors ?? []
   const home = competitors.find((item) => item.homeAway === 'home')
@@ -154,13 +165,17 @@ export function mapEvent(event: EspnEvent, leagueId: LeagueId, teamsById: Map<st
     // 0 = round unknown; ESPN's soccer feeds rarely carry the matchday.
     matchday: event.week?.number ?? 0,
     utcDate: event.date,
+    ...(status === 'SCHEDULED' && competition?.timeValid === false ? { timeTbd: true } : {}),
     status,
+    ...(status === 'POSTPONED' ? { calledOff: calledOffReason(type?.name) } : {}),
     homeTeam,
     awayTeam,
     homeScore: hasScore ? scoreOf(home?.score) : undefined,
     awayScore: hasScore ? scoreOf(away?.score) : undefined,
     venue: competition?.venue?.fullName ?? competition?.venue?.displayName ?? homeTeam.stadium,
-    events: [],
+    // Season-wide lists leave the events out: they are not shown there and
+    // would bloat the persisted cache.
+    events: withEvents ? mapMatchEvents(competition?.details, event.id, awayTeam.id) : [],
   }
 }
 
@@ -201,7 +216,7 @@ async function loadCore(leagueId: LeagueId): Promise<LeagueCore> {
     }
 
     const fixtures = (eventsResponseSchema.safeParse(scoreboardRaw).data?.events ?? [])
-      .map((event) => mapEvent(event, leagueId, teamsById))
+      .map((event) => mapEvent(event, leagueId, teamsById, { withEvents: true }))
       .filter((match): match is Match => Boolean(match))
 
     const leaderGroups = statisticsResponseSchema.safeParse(statisticsRaw).data?.stats ?? []

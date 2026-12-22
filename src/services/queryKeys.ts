@@ -12,6 +12,7 @@ export const queryKeys = {
     summary: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'summary'] as const,
     standings: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'standings'] as const,
     matches: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'matches'] as const,
+    matchdays: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'matchdays'] as const,
     team: (leagueId: LeagueId | undefined, season: string, teamId: string | undefined) =>
       [...queryKeys.football.league(leagueId, season), 'team', teamId] as const,
     squad: (leagueId: LeagueId | undefined, season: string, teamId: string | undefined) =>
@@ -32,6 +33,8 @@ export const queryKeys = {
 export const staleTimes = {
   table: 5 * 60_000,
   schedule: 15 * 60_000,
+  /** A fixture keeps its matchday all season. */
+  matchdays: 24 * 60 * 60_000,
   roster: 30 * 60_000,
   clubMetadata: 6 * 60 * 60_000,
   search: 10 * 60_000,

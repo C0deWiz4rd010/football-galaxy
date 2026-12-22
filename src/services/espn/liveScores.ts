@@ -14,8 +14,11 @@
 
 import { z } from 'zod'
 
-import type { LeagueId } from '@/services/types'
+import { clubNameOverride } from '@/lib/clubNames'
+import type { LeagueId, MatchEvent } from '@/services/types'
 import { fetchLiveJson } from '@/services/net/liveClient'
+
+import { calledOffReason, detailSchema, mapMatchEvents } from './matchEvents'
 
 const ESPN_SCOREBOARD_BASE =
   'https://site.api.espn.com/apis/site/v2/sports/soccer'
@@ -46,7 +49,6 @@ export const LIVE_SCORE_LEAGUES: LeagueId[] = [
 
 /** 'postponed': ESPN marks called-off games as state 'post' without `completed`. */
 export type LiveMatchState = 'pre' | 'live' | 'ft' | 'postponed'
-export type LiveEventType = 'goal' | 'yellow' | 'red' | 'substitution' | 'other'
 
 export interface LiveMatchTeam {
   id: string
@@ -58,15 +60,6 @@ export interface LiveMatchTeam {
   score: number | null
 }
 
-export interface LiveMatchEvent {
-  id: string
-  minute: string
-  type: LiveEventType
-  side: 'home' | 'away'
-  playerName: string
-  detail: string
-}
-
 export interface LiveMatch {
   id: string
   leagueId: LeagueId
@@ -75,10 +68,13 @@ export interface LiveMatch {
   /** Short human status, e.g. "67'", "HT", "FT", "18:30". */
   statusLabel: string
   kickoff: string | null
+  /** Kick-off not fixed yet: `kickoff` is a placeholder. */
+  timeTbd?: boolean
+  calledOff?: 'postponed' | 'cancelled' | 'abandoned'
   venue?: string
   home: LiveMatchTeam
   away: LiveMatchTeam
-  events: LiveMatchEvent[]
+  events: MatchEvent[]
 }
 
 // ---------------------------------------------------------------------------
@@ -101,6 +97,7 @@ const espnCompetitorSchema = z.object({
 })
 
 const espnStatusTypeSchema = z.object({
+  name: z.string().optional(),
   state: z.string().optional(),
   completed: z.boolean().optional(),
   detail: z.string().optional(),
@@ -114,27 +111,14 @@ const espnStatusSchema = z.object({
   type: espnStatusTypeSchema.optional(),
 })
 
-const espnDetailSchema = z.object({
-  type: z
-    .object({ id: z.string().optional(), text: z.string().optional() })
-    .optional(),
-  clock: z.object({ displayValue: z.string().optional() }).optional(),
-  team: z.object({ id: z.string().optional() }).optional(),
-  scoringPlay: z.boolean().optional(),
-  redCard: z.boolean().optional(),
-  yellowCard: z.boolean().optional(),
-  athletesInvolved: z
-    .array(z.object({ displayName: z.string().optional() }))
-    .optional(),
-})
-
 const espnCompetitionSchema = z.object({
   id: z.string().optional(),
   date: z.string().optional(),
   venue: z.object({ fullName: z.string().optional() }).optional(),
   status: espnStatusSchema.optional(),
   competitors: z.array(espnCompetitorSchema).optional(),
-  details: z.array(espnDetailSchema).optional(),
+  timeValid: z.boolean().optional(),
+  details: z.array(detailSchema).optional(),
 })
 
 const espnEventSchema = z.object({
@@ -153,7 +137,6 @@ const espnScoreboardSchema = z.object({
 
 type EspnCompetitor = z.infer<typeof espnCompetitorSchema>
 type EspnStatus = z.infer<typeof espnStatusSchema>
-type EspnDetail = z.infer<typeof espnDetailSchema>
 
 // ---------------------------------------------------------------------------
 // Mapping
@@ -198,27 +181,17 @@ function mapStatusLabel(
 
 function mapTeam(competitor: EspnCompetitor | undefined): LiveMatchTeam {
   const team = competitor?.team
-  const name = team?.displayName ?? 'TBD'
+  const override = clubNameOverride(team?.id)
+  const name = override?.name ?? team?.displayName ?? 'TBD'
   return {
     id: team?.id ?? name,
     name,
-    shortName: team?.shortDisplayName ?? name,
-    abbreviation: team?.abbreviation ?? name.slice(0, 3).toUpperCase(),
+    shortName: override?.short ?? team?.shortDisplayName ?? name,
+    abbreviation: override?.abbreviation ?? team?.abbreviation ?? name.slice(0, 3).toUpperCase(),
     crest: team?.logo,
     color: team?.color ? `#${team.color.replace(/^#/, '')}` : undefined,
     score: parseScore(competitor?.score),
   }
-}
-
-function mapEventType(detail: EspnDetail): LiveEventType {
-  if (detail.scoringPlay || detail.type?.text?.toLowerCase().includes('goal')) {
-    return 'goal'
-  }
-  if (detail.redCard) return 'red'
-  if (detail.yellowCard) return 'yellow'
-  const text = detail.type?.text?.toLowerCase() ?? ''
-  if (text.includes('substitution')) return 'substitution'
-  return 'other'
 }
 
 function mapMatch(
@@ -236,21 +209,6 @@ function mapMatch(
   const away = { ...mapTeam(awayRaw), ...(unplayed ? { score: null } : {}) }
   const kickoff = competition.date ?? null
 
-  const events: LiveMatchEvent[] = (competition.details ?? []).map(
-    (detail, index) => {
-      const teamId = detail.team?.id
-      const side: 'home' | 'away' = teamId && teamId === away.id ? 'away' : 'home'
-      return {
-        id: `${eventId}-${index}`,
-        minute: detail.clock?.displayValue ?? '',
-        type: mapEventType(detail),
-        side,
-        playerName: detail.athletesInvolved?.[0]?.displayName ?? '',
-        detail: detail.type?.text ?? '',
-      }
-    },
-  )
-
   return {
     id: competition.id ?? eventId,
     leagueId,
@@ -258,10 +216,12 @@ function mapMatch(
     state,
     statusLabel: mapStatusLabel(competition.status, state, kickoff),
     kickoff,
+    ...(state === 'pre' && competition.timeValid === false ? { timeTbd: true } : {}),
+    ...(state === 'postponed' ? { calledOff: calledOffReason(competition.status?.type?.name) } : {}),
     venue: competition.venue?.fullName,
     home,
     away,
-    events,
+    events: mapMatchEvents(competition.details, eventId, away.id),
   }
 }
 

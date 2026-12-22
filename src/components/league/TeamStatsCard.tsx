@@ -40,13 +40,13 @@ export function TeamStatsCard({ standings }: { standings: Standing[] }) {
       key: 'attack',
       name: t('bestAttack'),
       team: topAttack,
-      value: `${topAttack?.goalsFor ?? 0} GF`,
+      value: `${topAttack?.goalsFor ?? 0} ${t('goals')}`,
     },
     {
       key: 'defense',
       name: t('bestDefense'),
       team: topDefense,
-      value: `${topDefense?.goalsAgainst ?? 0} GA`,
+      value: `${topDefense?.goalsAgainst ?? 0} ${t('goalsAgainstUnit')}`,
     },
     {
       key: 'wins',

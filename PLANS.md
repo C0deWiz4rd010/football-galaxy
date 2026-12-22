@@ -18,10 +18,11 @@ The project should grow step by step:
 
 ## Active Plans
 
-There is no active plan right now. The latest, [`docs/plans/20-data-correctness-and-release.md`](docs/plans/20-data-correctness-and-release.md), was completed on 2026-10-23; its `Fortschritt` section lists what is done and the remaining steps outside the repo (Hostinger upload, Lighthouse on the live site).
+The active plan is [`docs/plans/21-matchday-upgrade.md`](docs/plans/21-matchday-upgrade.md); its `Fortschritt` section lists what is done and what is open. Plan 20's remaining steps outside the repo (Hostinger upload, Lighthouse on the live site) moved to its last phase.
 
 | Plan | Status | Description |
 |------|--------|-------------|
+| [`docs/plans/21-matchday-upgrade.md`](docs/plans/21-matchday-upgrade.md) | active (phase 1 of 8 implemented) | Correct fixtures and zones, live freshness, today page, match centre, interactive table, European cups |
 | [`docs/plans/20-data-correctness-and-release.md`](docs/plans/20-data-correctness-and-release.md) | completed (2026-10-23) | Data correctness, API efficiency, Node + PHP proxy, Hostinger deploy, performance, i18n, SEO, tests, docs (successor of plan 19) |
 
 ## Completed Plans

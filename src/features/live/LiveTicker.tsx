@@ -4,7 +4,9 @@ import { AssetImage } from '@/components/shared/AssetImage'
 import { useLocale } from '@/contexts/LocaleContext'
 import { createTeamCrest } from '@/lib/visualAssets'
 import { cn } from '@/lib/utils'
-import type { LiveMatch, LiveMatchEvent, LiveMatchTeam } from '@/services/espn/liveScores'
+import { calledOffKey, EventPlayer } from '@/components/league/matchLabels'
+import type { LiveMatch, LiveMatchTeam } from '@/services/espn/liveScores'
+import type { MatchEvent } from '@/services/types'
 
 /** Small status pill: pulsing minute while live, FT/kickoff otherwise. */
 function LiveStatusPill({ match }: { match: LiveMatch }) {
@@ -33,10 +35,12 @@ function LiveStatusPill({ match }: { match: LiveMatch }) {
       )}
     >
       {isPostponed
-        ? t('livePostponed')
+        ? t(calledOffKey(match.calledOff))
         : isFinished
           ? t('wcFullTimeShort')
-          : match.kickoff
+          : match.timeTbd
+            ? t('kickoffTbd')
+            : match.kickoff
             ? new Date(match.kickoff).toLocaleTimeString(locale === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
             : t('liveScheduled')}
     </span>
@@ -81,8 +85,8 @@ function TeamRow({
   )
 }
 
-function EventChip({ event }: { event: LiveMatchEvent }) {
-  const label = event.playerName || event.detail || 'Event'
+function EventChip({ event }: { event: MatchEvent }) {
+  const label = <EventPlayer event={event} />
   const minute = event.minute ? `${event.minute} ` : ''
   if (event.type === 'goal') {
     return (

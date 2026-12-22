@@ -16,6 +16,7 @@
 import { z } from 'zod'
 
 import { leagues } from '@/lib/leagues'
+import type { MatchdayIndex } from '@/lib/matchdays'
 import { createPlayerAvatar, createTeamCrest, initialsFromName, normalizeImageSrc } from '@/lib/visualAssets'
 import { fetchLiveJson } from '@/services/net/liveClient'
 
@@ -286,6 +287,16 @@ export async function getTopAssists(params: FootballQueryParams = {}): Promise<A
     )
 }
 
+/** The season's matchday numbers, which ESPN does not provide. */
+export async function getMatchdays(params: FootballQueryParams = {}): Promise<MatchdayIndex> {
+  const matches = await getMatches(params)
+  const clubs = new Map(matches.flatMap((match) => [match.homeTeam, match.awayTeam]).map((team) => [team.id, { id: team.id, names: [team.name] }]))
+  return {
+    clubs: [...clubs.values()],
+    fixtures: matches.filter((match) => match.matchday > 0).map((match) => [match.homeTeam.id, match.awayTeam.id, match.matchday]),
+  }
+}
+
 export async function getMatches(params: FootballQueryParams = {}): Promise<Match[]> {
   const leagueId = leagueOrDefault(params.leagueId)
   const league = leagueConfig(leagueId)
@@ -300,6 +311,8 @@ export async function getMatches(params: FootballQueryParams = {}): Promise<Matc
   }
 
   return data.matches.map((raw, index): Match => {
+    // SCHEDULED means "date not confirmed", TIMED has a fixed kick-off.
+    const timeTbd = raw.status?.toUpperCase() === 'SCHEDULED'
     const homeTeam = mapTeam(raw.homeTeam, leagueId, index)
     const awayTeam = mapTeam(raw.awayTeam, leagueId, index + 1)
     const status = (() => {
@@ -316,6 +329,7 @@ export async function getMatches(params: FootballQueryParams = {}): Promise<Matc
       season: season ?? '',
       matchday: raw.matchday ?? 0,
       utcDate: raw.utcDate,
+      ...(timeTbd ? { timeTbd } : {}),
       status,
       homeTeam,
       awayTeam,

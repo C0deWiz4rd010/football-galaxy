@@ -5,6 +5,7 @@ import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getCrestSources } from '@/lib/assetSources'
+import { calledOffKey, kickoffLabel } from '@/components/league/matchLabels'
 import { formatDate } from '@/lib/utils'
 import { createTeamCrest } from '@/lib/visualAssets'
 import type { Match, Team } from '@/services/types'
@@ -39,13 +40,15 @@ export function ResultsTimeline({ matches, team }: { matches: Match[]; team?: Te
             <div className="rounded-lg border bg-card p-4">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
-                  {formatDate(match.utcDate)}
+                  {match.status === 'SCHEDULED' ? kickoffLabel(match, t) : formatDate(match.utcDate)}
                   {match.matchday > 0 ? ` · ${t('matchday')} ${match.matchday}` : ''}
                 </p>
                 {result ? (
                   <Badge className={resultTone[result]}>{t(`result${result}`)}</Badge>
                 ) : match.status === 'LIVE' ? (
                   <Badge className="bg-red-600 text-white">LIVE</Badge>
+                ) : match.status === 'POSTPONED' ? (
+                  <Badge className="border-warning/40 bg-warning/10 text-warning-fg">{t(calledOffKey(match.calledOff))}</Badge>
                 ) : (
                   <Badge variant="outline">{t('upcoming')}</Badge>
                 )}

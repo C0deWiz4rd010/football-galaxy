@@ -1,16 +1,20 @@
-import type { LeagueId } from '@/services/types'
+import type { LeagueId, Standing, Zone } from '@/services/types'
 
-/**
- * Table zones that follow from the league rules alone (2026/27):
- * - `ucl`: league phase of the Champions League,
- * - `ucl-q`: Champions League qualifying (Ligue 1's 4th place),
- * - `playoff`: relegation play-off (Bundesliga, Ligue 1: 16th),
- * - `rel`: direct relegation.
- * Europa/Conference League places depend on the domestic cup winners and the
- * extra UEFA performance spots on the final coefficients, so they are not
- * marked.
- */
-export type Zone = 'ucl' | 'ucl-q' | 'playoff' | 'rel'
+export type { Zone }
+
+/** Best place first: the order of the legend. */
+const ZONE_ORDER: Zone[] = ['ucl', 'ucl-q', 'uel', 'uecl', 'playoff', 'rel']
+
+/** ESPN's table note ("Conference League qualifying", "Relegated", …) as a zone. */
+export function zoneFromNote(description: string | undefined): Zone | undefined {
+  const note = description?.toLowerCase() ?? ''
+  if (note.includes('champions league')) return note.includes('qualif') ? 'ucl-q' : 'ucl'
+  if (note.includes('europa league')) return 'uel'
+  if (note.includes('conference league')) return 'uecl'
+  if (note.includes('relegation playoff') || note.includes('relegation play-off')) return 'playoff'
+  if (note.includes('relegat')) return 'rel'
+  return undefined
+}
 
 interface ZoneRules {
   ucl: number
@@ -19,6 +23,11 @@ interface ZoneRules {
   relegated: number
 }
 
+/**
+ * Fallback for sources without notes: only the zones that follow from the
+ * league rules alone. Europa and Conference League places depend on the cup
+ * winners and the extra UEFA spots, so they are left out here.
+ */
 const RULES: Record<LeagueId, ZoneRules> = {
   'premier-league': { ucl: 4, uclQualifier: false, relegationPlayoff: false, relegated: 3 },
   'la-liga': { ucl: 4, uclQualifier: false, relegationPlayoff: false, relegated: 3 },
@@ -36,13 +45,19 @@ export function zoneOf(leagueId: LeagueId, position: number, total: number): Zon
   return undefined
 }
 
-/** Zones that occur in a league, for its legend. */
-export function zonesIn(leagueId: LeagueId): Zone[] {
-  const rules = RULES[leagueId]
-  return [
-    'ucl',
-    ...(rules.uclQualifier ? (['ucl-q'] as const) : []),
-    ...(rules.relegationPlayoff ? (['playoff'] as const) : []),
-    'rel',
-  ]
+/** Zone per club id: from the feed when it reports any, else from the league rules. */
+export function tableZones(standings: Standing[]): Map<string, Zone> {
+  const fromFeed = standings.some((row) => row.zone)
+  const zones = new Map<string, Zone>()
+  for (const row of standings) {
+    const zone = fromFeed ? row.zone : zoneOf(row.leagueId, row.position, standings.length)
+    if (zone) zones.set(row.team.id, zone)
+  }
+  return zones
+}
+
+/** Zones that occur in a table, for its legend. */
+export function zonesIn(zones: Map<string, Zone>): Zone[] {
+  const present = new Set(zones.values())
+  return ZONE_ORDER.filter((zone) => present.has(zone))
 }

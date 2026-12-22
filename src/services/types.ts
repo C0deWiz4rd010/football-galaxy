@@ -1,5 +1,8 @@
 export type LeagueId = 'premier-league' | 'bundesliga' | 'la-liga' | 'serie-a' | 'ligue-1'
 
+/** Table zones; European places can shift until the domestic cups are decided. */
+export type Zone = 'ucl' | 'ucl-q' | 'uel' | 'uecl' | 'playoff' | 'rel'
+
 export type ResultCode = 'W' | 'D' | 'L'
 
 export interface League {
@@ -25,12 +28,14 @@ export interface Season {
 
 export interface MatchEvent {
   id: string
-  minute: number
-  type: 'goal' | 'yellow' | 'red' | 'substitution'
-  teamId: string
+  /** As printed by the feed, e.g. "45'+2'". */
+  minute: string
+  type: 'goal' | 'yellow' | 'red' | 'substitution' | 'other'
+  /** The side the event counts for: an own goal belongs to the team that benefits. */
+  side: 'home' | 'away'
   playerId?: string
   playerName: string
-  detail?: string
+  goalKind?: 'own' | 'penalty'
 }
 
 export interface Match {
@@ -39,8 +44,12 @@ export interface Match {
   season: string
   matchday: number
   utcDate: string
+  /** The league has not fixed the kick-off yet: `utcDate` is only a placeholder. */
+  timeTbd?: boolean
   /** POSTPONED covers postponed, suspended and cancelled games (no score). */
   status: 'SCHEDULED' | 'LIVE' | 'FINISHED' | 'POSTPONED'
+  /** Set with POSTPONED when the feed names the reason. */
+  calledOff?: 'postponed' | 'cancelled' | 'abandoned'
   homeTeam: Team
   awayTeam: Team
   homeScore?: number
@@ -137,6 +146,10 @@ export interface Standing {
   goalsAgainst: number
   goalDifference: number
   points: number
+  /** What this place currently leads to, as reported by the feed. */
+  zone?: Zone
+  /** Points taken away by the league (positive), already included in `points`. */
+  deduction?: number
   /** Last five results, oldest first. Empty until season results are loaded. */
   form: FormResult[]
 }

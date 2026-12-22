@@ -58,7 +58,7 @@ const config = {
         danger: { DEFAULT: 'hsl(var(--destructive))', fg: 'hsl(var(--danger-fg))' },
         live: 'hsl(var(--live))',
         result: { win: 'hsl(var(--result-win))', draw: 'hsl(var(--result-draw))', loss: 'hsl(var(--result-loss))' },
-        zone: { ucl: 'hsl(var(--zone-ucl))', rel: 'hsl(var(--zone-rel))' },
+        zone: { ucl: 'hsl(var(--zone-ucl))', uel: 'hsl(var(--zone-uel))', uecl: 'hsl(var(--zone-uecl))', rel: 'hsl(var(--zone-rel))' },
       },
       // The one radius scale (see tokens.css).
       borderRadius: {

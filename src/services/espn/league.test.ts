@@ -165,6 +165,15 @@ describe('ESPN league provider', () => {
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('scoreboard?dates='))).toHaveLength(12)
   })
 
+  it('fails instead of showing zeros when a table column is missing', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      const payload = routes(url) as { children?: Array<{ standings: { entries: Array<{ stats: Array<{ name: string }> }> } }> }
+      if (url.endsWith('/standings')) for (const entry of payload.children![0]!.standings.entries) entry.stats = entry.stats.filter((stat) => stat.name !== 'points')
+      return payload as never
+    })
+    await expect(league.getLeagueSummary('premier-league')).rejects.toThrow('no "points"')
+  })
+
   it('resolves a player via the athlete lookup and the club roster', async () => {
     const player = await league.getPlayer('premier-league', 'espn-9')
     expect(player).toMatchObject({ name: 'Erling Haaland', teamId: '382', position: 'FW', age: 26, stats: { goals: 5, appearances: 2 } })

@@ -14,6 +14,7 @@ import { isNotFoundError } from './errors'
 import * as espn from './espn/league'
 import * as fdOrg from './footballDataOrg'
 import * as openLigaDb from './openLigaDb/openLigaDb'
+import type { MatchdayIndex } from '@/lib/matchdays'
 import type { FootballQueryParams, LeagueId, LeagueSummary, Match, Player, Squad, Standing, Team } from './types'
 
 /**
@@ -78,6 +79,11 @@ export function getStandings(params: FootballQueryParams = {}): Promise<Standing
 export function getMatches(params: FootballQueryParams = {}): Promise<Match[]> {
   const leagueId = requireLeague(params.leagueId)
   return cascade([() => espn.getMatches(leagueId), () => fdOrg.getMatches(params)])
+}
+
+/** Matchday numbers for `withMatchdays`; only football-data.org has them for all five leagues. */
+export function getMatchdays(params: FootballQueryParams = {}): Promise<MatchdayIndex> {
+  return fdOrg.getMatchdays(params)
 }
 
 // Team, squad and player pages are keyed by ESPN ids, so they have no

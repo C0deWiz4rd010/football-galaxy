@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 /**
- * Cross-checks the league tables of the app's two sources: ESPN (primary) and
- * football-data.org (fallback). Both are read through the local dev proxy, so
- * run `npm run proxy:dev` first (it holds the football-data.org key).
+ * Cross-checks the app's data sources, read through the local dev proxy (run
+ * `npm run proxy:dev` first; it holds the football-data.org key). Needs
+ * Node 22.18+, which loads the app's TypeScript helpers directly.
  *
  *   node scripts/verify-live-data.mjs [--proxy http://localhost:8787/api/live] [--markdown]
  *
- * Per league it checks the table arithmetic of each source, then pairs the
- * clubs and reports every difference in played games, points and goal
- * difference. Exit code 1 when anything differs.
+ * Per league:
+ * - table arithmetic of ESPN and football-data.org, then both compared club by
+ *   club (plus OpenLigaDB for the Bundesliga);
+ * - ESPN's table against one computed from ESPN's own match results, including
+ *   the order (the app's tie-break rules);
+ * - goal events against every final score;
+ * - results and matchday numbers of both sources, fixture by fixture.
+ * Exit code 1 when anything differs.
  */
+import { buildTable } from '../src/lib/buildTable.ts'
+import { pairClubs } from '../src/lib/clubMatching.ts'
 
 const args = process.argv.slice(2)
 const proxyArg = args.indexOf('--proxy')
@@ -29,6 +36,13 @@ function seasonStartYear(now = new Date()) {
   return now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1
 }
 
+function seasonMonths(startYear) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = ((6 + index) % 12) + 1
+    return `${month >= 7 ? startYear : startYear + 1}${String(month).padStart(2, '0')}`
+  })
+}
+
 async function viaProxy(target) {
   const response = await fetch(`${PROXY}?target=${encodeURIComponent(target)}`)
   if (!response.ok) throw new Error(`${response.status} for ${target}`)
@@ -40,7 +54,8 @@ function espnRows(payload) {
   return entries.map((entry) => {
     const stat = (name) => entry.stats?.find((item) => item.name === name)?.value ?? 0
     return {
-      names: [entry.team?.displayName, entry.team?.shortDisplayName, entry.team?.name].filter(Boolean),
+      id: entry.team?.id,
+      names: [entry.team?.displayName, entry.team?.shortDisplayName].filter(Boolean),
       label: entry.team?.displayName ?? '?',
       position: stat('rank'),
       played: stat('gamesPlayed'),
@@ -51,6 +66,7 @@ function espnRows(payload) {
       goalsAgainst: stat('pointsAgainst'),
       goalDifference: stat('pointDifferential'),
       points: stat('points'),
+      deduction: Math.abs(stat('deductions')),
     }
   })
 }
@@ -58,6 +74,7 @@ function espnRows(payload) {
 function fdRows(payload) {
   const table = (payload?.standings ?? []).find((block) => block.type === 'TOTAL')?.table ?? []
   return table.map((row) => ({
+    id: row.team?.id,
     names: [row.team?.name, row.team?.shortName].filter(Boolean),
     label: row.team?.shortName ?? row.team?.name ?? '?',
     position: row.position,
@@ -72,46 +89,32 @@ function fdRows(payload) {
   }))
 }
 
-const STOP = new Set(['fc', 'cf', 'ac', 'as', 'sc', 'ss', 'us', 'rc', 'cd', 'ud', 'sd', 'afc', 'ssc', 'vfb', 'vfl', 'tsg', 'rcd', 'ca', 'de', 'la', 'le', 'and', 'club', '1', '1899', '04', '05', '1846', '1907', '1909', '1913'])
-
-/** Name tokens without accents, legal-form noise or common words. */
-function tokens(name) {
-  return name
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/munchen/g, 'munich')
-    .replace(/koln/g, 'cologne')
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token && !STOP.has(token))
+function openLigaRows(payload) {
+  return payload.map((row) => ({
+    names: [row.teamName, row.shortName].filter(Boolean),
+    label: row.teamName,
+    played: row.matches,
+    goalsFor: row.goals,
+    goalDifference: row.goalDiff,
+    points: row.points,
+  }))
 }
 
-function similarity(a, b) {
-  const left = new Set(a.names.flatMap(tokens))
-  const right = new Set(b.names.flatMap(tokens))
-  const shared = [...left].filter((token) => right.has(token) || [...right].some((other) => other.startsWith(token) || token.startsWith(other))).length
-  return shared / Math.max(1, Math.min(left.size, right.size))
-}
-
-/** Greedy pairing by name similarity; leftovers are reported, not guessed. */
-function pair(espn, fd) {
-  const candidates = espn
-    .flatMap((left) => fd.map((right) => ({ left, right, score: similarity(left, right) })))
-    .filter((candidate) => candidate.score >= 0.5)
-    .sort((a, b) => b.score - a.score)
-  const usedLeft = new Set()
-  const usedRight = new Set()
-  const pairs = []
-  for (const candidate of candidates) {
-    if (usedLeft.has(candidate.left) || usedRight.has(candidate.right)) continue
-    usedLeft.add(candidate.left)
-    usedRight.add(candidate.right)
-    pairs.push(candidate)
-  }
+function espnMatch(event) {
+  const competition = event.competitions?.[0] ?? {}
+  const side = (which) => competition.competitors?.find((item) => item.homeAway === which) ?? {}
+  const home = side('home')
+  const away = side('away')
+  const goalsOf = (id) => (competition.details ?? []).filter((detail) => detail.scoringPlay && detail.team?.id === id).length
   return {
-    pairs,
-    unmatchedEspn: espn.filter((row) => !usedLeft.has(row)),
-    unmatchedFd: fd.filter((row) => !usedRight.has(row)),
+    label: event.name,
+    homeId: home.team?.id,
+    awayId: away.team?.id,
+    finished: competition.status?.type?.completed === true,
+    timeTbd: competition.status?.type?.state === 'pre' && competition.timeValid === false,
+    homeScore: Number(home.score),
+    awayScore: Number(away.score),
+    eventsMatchScore: goalsOf(home.team?.id) === Number(home.score) && goalsOf(away.team?.id) === Number(away.score),
   }
 }
 
@@ -119,7 +122,7 @@ function arithmetic(rows, expectedTeams) {
   const issues = []
   if (rows.length !== expectedTeams) issues.push(`${rows.length} teams, expected ${expectedTeams}`)
   for (const row of rows) {
-    if (row.points !== row.won * 3 + row.drawn) issues.push(`${row.label}: points ${row.points} ≠ 3×${row.won}+${row.drawn}`)
+    if (row.points !== row.won * 3 + row.drawn - (row.deduction ?? 0)) issues.push(`${row.label}: points ${row.points} ≠ 3×${row.won}+${row.drawn}`)
     if (row.played !== row.won + row.drawn + row.lost) issues.push(`${row.label}: played ${row.played} ≠ W+D+L`)
     if (row.goalDifference !== row.goalsFor - row.goalsAgainst) issues.push(`${row.label}: goal difference ≠ GF−GA`)
   }
@@ -129,78 +132,100 @@ function arithmetic(rows, expectedTeams) {
   return issues
 }
 
+function compareTables(espn, other, source, keys) {
+  const { pairs, unmatchedLeft, unmatchedRight } = pairClubs(espn, other)
+  const issues = [
+    ...unmatchedLeft.map((row) => `${row.label}: missing in ${source}`),
+    ...unmatchedRight.map((row) => `${row.label}: only in ${source}`),
+  ]
+  for (const { left, right } of pairs) {
+    for (const key of keys) if (left[key] !== right[key]) issues.push(`${left.label}: ${key} ESPN ${left[key]}, ${source} ${right[key]}`)
+  }
+  return { issues, pairs }
+}
+
+function checkComputed(league, espn, matches) {
+  const table = buildTable(league.id, espn.map((row) => row.id), matches.filter((match) => match.finished), {
+    deductions: new Map(espn.map((row) => [row.id, row.deduction])),
+  })
+  const feed = new Map(espn.map((row) => [row.id, row]))
+  return table.flatMap((row) => {
+    const own = feed.get(row.teamId)
+    return ['position', 'played', 'points', 'goalsFor', 'goalsAgainst']
+      .filter((key) => own[key] !== row[key])
+      .map((key) => `${own.label}: ${key} table ${own[key]}, from results ${row[key]}`)
+  })
+}
+
+function checkFixtures(matches, fdMatches, clubPairs) {
+  const espnId = new Map(clubPairs.map(({ left, right }) => [right.id, left.id]))
+  const byPairing = new Map(fdMatches.map((match) => [`${espnId.get(match.homeTeam.id)}|${espnId.get(match.awayTeam.id)}`, match]))
+  const issues = []
+  let withMatchday = 0
+  for (const match of matches) {
+    const other = byPairing.get(`${match.homeId}|${match.awayId}`)
+    if (!other) {
+      issues.push(`${match.label}: not in football-data`)
+      continue
+    }
+    if (other.matchday) withMatchday += 1
+    const score = other.score?.fullTime
+    if (match.finished && other.status === 'FINISHED' && (score?.home !== match.homeScore || score?.away !== match.awayScore)) {
+      issues.push(`${match.label}: ESPN ${match.homeScore}:${match.awayScore}, football-data ${score?.home}:${score?.away}`)
+    }
+  }
+  return { issues, withMatchday }
+}
+
 async function checkLeague(league, season) {
-  const [espnPayload, fdPayload] = await Promise.all([
+  const [espnPayload, fdPayload, fdMatches, openLiga, months] = await Promise.all([
     viaProxy(`https://site.web.api.espn.com/apis/v2/sports/soccer/${league.espn}/standings`),
     viaProxy(`https://api.football-data.org/v4/competitions/${league.fd}/standings?season=${season}`),
+    viaProxy(`https://api.football-data.org/v4/competitions/${league.fd}/matches?season=${season}`),
+    league.id === 'bundesliga' ? viaProxy(`https://api.openligadb.de/getbltable/bl1/${season}`) : null,
+    Promise.all(
+      seasonMonths(season).map((month) => viaProxy(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.espn}/scoreboard?dates=${month}&limit=500`)),
+    ),
   ])
   const espn = espnRows(espnPayload)
   const fd = fdRows(fdPayload)
-  const { pairs, unmatchedEspn, unmatchedFd } = pair(espn, fd)
-  const differences = []
-  for (const { left, right } of pairs) {
-    for (const key of ['played', 'points', 'goalDifference', 'goalsFor', 'position']) {
-      if (left[key] !== right[key]) differences.push({ team: left.label, key, espn: left[key], fd: right[key] })
-    }
-  }
+  const matches = months.flatMap((month) => month.events ?? []).map(espnMatch)
+  const finished = matches.filter((match) => match.finished)
+  const fdTable = compareTables(espn, fd, 'football-data', ['played', 'points', 'goalDifference', 'goalsFor', 'position'])
+  const fixtures = checkFixtures(matches, fdMatches.matches ?? [], fdTable.pairs)
   return {
     league,
-    espnIssues: arithmetic(espn, league.teams),
-    fdIssues: arithmetic(fd, league.teams),
-    paired: pairs.length,
-    unmatchedEspn: unmatchedEspn.map((row) => row.label),
-    unmatchedFd: unmatchedFd.map((row) => row.label),
-    differences,
+    facts: `${fdTable.pairs.length}/${league.teams} clubs, ${finished.length}/${matches.length} matches played, ${fixtures.withMatchday} with matchday, ${matches.filter((match) => match.timeTbd).length} without kick-off time`,
+    issues: [
+      ...arithmetic(espn, league.teams).map((issue) => `ESPN: ${issue}`),
+      ...arithmetic(fd, league.teams).map((issue) => `football-data: ${issue}`),
+      ...fdTable.issues,
+      ...(openLiga ? compareTables(espn, openLigaRows(openLiga), 'OpenLigaDB', ['played', 'points', 'goalDifference', 'goalsFor']).issues : []),
+      ...checkComputed(league, espn, matches),
+      ...finished.filter((match) => !match.eventsMatchScore).map((match) => `${match.label}: goal events do not add up to ${match.homeScore}:${match.awayScore}`),
+      ...fixtures.issues,
+    ],
   }
-}
-
-function printText(results) {
-  for (const result of results) {
-    console.log(`\n== ${result.league.name} ==`)
-    if (result.error) {
-      console.log(`  error: ${result.error}`)
-      continue
-    }
-    console.log(`  paired ${result.paired}/${result.league.teams} clubs`)
-    for (const issue of result.espnIssues) console.log(`  ESPN: ${issue}`)
-    for (const issue of result.fdIssues) console.log(`  football-data: ${issue}`)
-    if (result.unmatchedEspn.length) console.log(`  unmatched ESPN: ${result.unmatchedEspn.join(', ')}`)
-    if (result.unmatchedFd.length) console.log(`  unmatched football-data: ${result.unmatchedFd.join(', ')}`)
-    for (const diff of result.differences) console.log(`  ${diff.team}: ${diff.key} ESPN ${diff.espn} vs football-data ${diff.fd}`)
-    if (!result.espnIssues.length && !result.fdIssues.length && !result.differences.length && !result.unmatchedEspn.length) console.log('  ✓ identical')
-  }
-}
-
-function printMarkdown(results, season) {
-  console.log(`| League | Paired | ESPN arithmetic | football-data arithmetic | Differences |`)
-  console.log(`|---|---|---|---|---|`)
-  for (const result of results) {
-    if (result.error) {
-      console.log(`| ${result.league.name} | – | – | – | error: ${result.error} |`)
-      continue
-    }
-    const diffs = result.differences.map((diff) => `${diff.team} ${diff.key}: ${diff.espn} vs ${diff.fd}`).join('<br>') || 'none'
-    console.log(
-      `| ${result.league.name} | ${result.paired}/${result.league.teams} | ${result.espnIssues.join('<br>') || 'ok'} | ${result.fdIssues.join('<br>') || 'ok'} | ${diffs} |`,
-    )
-  }
-  console.log(`\nSeason ${season}/${String(season + 1).slice(2)}, checked ${new Date().toISOString()}.`)
 }
 
 const season = seasonStartYear()
-const results = []
-for (const league of LEAGUES) {
-  try {
-    results.push(await checkLeague(league, season))
-  } catch (error) {
-    results.push({ league, error: error instanceof Error ? error.message : String(error) })
+// football-data.org allows 10 calls per minute; five leagues need exactly 10.
+const results = await Promise.all(
+  LEAGUES.map((league) =>
+    checkLeague(league, season).catch((error) => ({ league, facts: '–', issues: [`error: ${error instanceof Error ? error.message : String(error)}`] })),
+  ),
+)
+
+if (MARKDOWN) {
+  console.log('| League | Checked | Differences |\n|---|---|---|')
+  for (const { league, facts, issues } of results) console.log(`| ${league.name} | ${facts} | ${issues.join('<br>') || 'none'} |`)
+  console.log(`\nSeason ${season}/${String(season + 1).slice(2)}, checked ${new Date().toISOString()}.`)
+} else {
+  for (const { league, facts, issues } of results) {
+    console.log(`\n== ${league.name} ==\n  ${facts}`)
+    for (const issue of issues) console.log(`  ✗ ${issue}`)
+    if (!issues.length) console.log('  ✓ no differences')
   }
 }
 
-if (MARKDOWN) printMarkdown(results, season)
-else printText(results)
-
-const failed = results.some(
-  (result) => result.error || result.espnIssues.length || result.fdIssues.length || result.differences.length || result.unmatchedEspn.length,
-)
-process.exitCode = failed ? 1 : 0
+process.exitCode = results.some((result) => result.issues.length) ? 1 : 0

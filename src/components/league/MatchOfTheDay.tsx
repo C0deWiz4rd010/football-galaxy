@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getCrestSources } from '@/lib/assetSources'
-import { formatDateTime } from '@/lib/utils'
+import { calledOffKey, EventPlayer, eventTypeKey, kickoffLabel } from '@/components/league/matchLabels'
 import { createTeamCrest } from '@/lib/visualAssets'
 import type { Match } from '@/services/types'
 
@@ -42,7 +42,9 @@ export function MatchOfTheDay({ match }: { match?: Match }) {
         {isTodayLive ? (
           <Badge className="border-danger/30 bg-danger/15 text-red-500">LIVE</Badge>
         ) : (
-          <Badge variant="outline">{match.status}</Badge>
+          <Badge variant="outline">
+            {match.status === 'FINISHED' ? t('fullTime') : match.status === 'POSTPONED' ? t(calledOffKey(match.calledOff)) : t('upcoming')}
+          </Badge>
         )}
       </div>
 
@@ -93,11 +95,11 @@ export function MatchOfTheDay({ match }: { match?: Match }) {
           {t('kickoffAndVenue')}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatDateTime(match.utcDate)} — {match.venue ?? t('venuePending')}
+          {kickoffLabel(match, t)} — {match.venue ?? t('venuePending')}
         </p>
       </div>
 
-      <Button variant="outline" className="mt-4 w-full" onClick={() => setOpen((value) => !value)}>
+      <Button variant="outline" className="mt-4 w-full" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         {open ? t('hideEvents') : t('viewEvents')}
       </Button>
       {open ? (
@@ -105,17 +107,18 @@ export function MatchOfTheDay({ match }: { match?: Match }) {
             {match.events.length > 0 ? (
               match.events.map((event) => (
                 <li key={event.id} className="surface-soft rounded-md px-3 py-2 text-sm">
-                  <span className="font-mono">{event.minute}'</span> {event.type} —{' '}
+                  <span className="font-mono">{event.minute}</span> {t(eventTypeKey[event.type])} ·{' '}
                   {event.playerId ? (
                     <Link
                       to={`/${match.leagueId}/player/${event.playerId}`}
                       className="font-medium hover:text-primary"
                     >
-                      {event.playerName}
+                      <EventPlayer event={event} />
                     </Link>
                   ) : (
-                    event.playerName
+                    <EventPlayer event={event} />
                   )}
+                  <span className="text-muted-foreground"> ({(event.side === 'home' ? match.homeTeam : match.awayTeam).shortName})</span>
                 </li>
               ))
             ) : (

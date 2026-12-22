@@ -30,6 +30,21 @@ describe('matchweeks', () => {
     expect(groupMatchweeks(matches).map((week) => week.matches.map((m) => m.id))).toEqual([['a'], ['b'], ['c', 'd'], ['e']])
   })
 
+  it('uses official matchdays once every match has one, and keeps made-up games in their round', () => {
+    const numbered = [
+      { ...matches[0]!, matchday: 5 },
+      { ...matches[1]!, matchday: 5 },
+      { ...matches[2]!, matchday: 6 },
+      { ...matches[3]!, matchday: 6 },
+      // Postponed from matchday 5, played weeks later.
+      { ...matches[4]!, id: 'late', utcDate: '2026-11-11T19:00:00Z', matchday: 5 },
+    ]
+    const weeks = groupMatchweeks(numbered)
+    expect(weeks.map((week) => [week.matchday, week.matches.length])).toEqual([[5, 3], [6, 2]])
+    expect(weeks[0]!.end).toBe('2026-09-21T15:30:00Z')
+    expect(weeks[currentMatchweekIndex(weeks, Date.parse('2026-09-28T12:00:00Z'))]!.matchday).toBe(6)
+  })
+
   it('opens the round in progress, or the last one once the season is done', () => {
     const weeks = groupMatchweeks(matches)
     expect(currentMatchweekIndex(weeks, Date.parse('2026-09-28T12:00:00Z'))).toBe(2)

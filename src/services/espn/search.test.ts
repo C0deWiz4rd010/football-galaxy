@@ -22,7 +22,7 @@ describe('searchFootball', () => {
 
     const result = await searchFootball('x')
 
-    expect(result.teams).toEqual([{ kind: 'team', id: '132', name: 'Bayern München', leagueId: 'bundesliga', image: undefined }])
+    expect(result.teams).toEqual([{ kind: 'team', id: '132', name: 'FC Bayern München', leagueId: 'bundesliga', image: undefined }])
     expect(result.players).toEqual([
       { kind: 'player', id: 'espn-1', name: 'Florian Wirtz', leagueId: 'premier-league', subtitle: 'Liverpool', image: undefined },
     ])

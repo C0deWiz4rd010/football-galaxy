@@ -11,8 +11,8 @@ export const TEAM_COUNT: Record<LeagueId, number> = {
 
 /**
  * Arithmetic every league table must satisfy. A violation means the feed (or
- * our mapping) is wrong — or a points deduction, which the feeds do not mark —
- * so the result is worth logging rather than showing.
+ * our mapping) is wrong. Points deductions are part of the sum where the feed
+ * reports them.
  */
 export function standingsIssues(leagueId: LeagueId, standings: Standing[]): string[] {
   const issues: string[] = []
@@ -24,7 +24,10 @@ export function standingsIssues(leagueId: LeagueId, standings: Standing[]): stri
 
   for (const row of standings) {
     const name = row.team.shortName || row.team.name
-    if (row.points !== row.won * 3 + row.drawn) issues.push(`${name}: ${row.points} pts ≠ 3×${row.won} + ${row.drawn}`)
+    const deduction = row.deduction ?? 0
+    if (row.points !== row.won * 3 + row.drawn - deduction) {
+      issues.push(`${name}: ${row.points} pts ≠ 3×${row.won} + ${row.drawn}${deduction ? ` − ${deduction}` : ''}`)
+    }
     if (row.played !== row.won + row.drawn + row.lost) issues.push(`${name}: ${row.played} played ≠ W+D+L`)
     if (row.goalDifference !== row.goalsFor - row.goalsAgainst) issues.push(`${name}: goal difference ≠ ${row.goalsFor}−${row.goalsAgainst}`)
   }

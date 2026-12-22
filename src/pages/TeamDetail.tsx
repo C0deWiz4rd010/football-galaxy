@@ -22,13 +22,14 @@ import { isNotFoundError } from '@/services/errors'
 import { formFromMatches, withRecentForm } from '@/services/footballData'
 import { FormBadge } from '@/components/shared/FormBadge'
 import { getCrestSources, getPlayerPhotoSources } from '@/lib/assetSources'
-import { getFormScore } from '@/lib/player-ratings'
+import { splitMatches } from '@/lib/matches'
+import { formLabelKey, getFormScore } from '@/lib/player-ratings'
 import { createPlayerAvatar, createTeamCrest, FALLBACK_TEAM_COLORS, initialsFromName } from '@/lib/visualAssets'
 import { isLeagueId } from '@/lib/leagues'
 import { useEntityTitle } from '@/app/documentMeta'
 
 export default function TeamDetail() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const params = useParams()
   const leagueId = isLeagueId(params.leagueId) ? params.leagueId : undefined
   const teamId = params.teamId
@@ -44,15 +45,7 @@ export default function TeamDetail() {
   const { data: seasonMatches } = useMatches(leagueId)
   const standingsWithForm = useMemo(() => withRecentForm(standings ?? [], seasonMatches), [standings, seasonMatches])
   const favorites = useFavorites()
-  const teamMatches = useMemo(
-    () =>
-      !team
-        ? []
-        : (matches ?? []).filter(
-            (match) => match.homeTeam.id === team.id || match.awayTeam.id === team.id,
-          ),
-    [matches, team],
-  )
+  const { upcoming, results, calledOff } = useMemo(() => splitMatches(matches ?? []), [matches])
 
   if (!enabled || notFound) {
     return (
@@ -141,7 +134,7 @@ export default function TeamDetail() {
                         </Link>
                       ) : null,
                       team.stadium ? <span key="stadium">{team.stadium}</span> : null,
-                      team.capacity ? <span key="capacity">{team.capacity.toLocaleString()} {t('seats')}</span> : null,
+                      team.capacity ? <span key="capacity">{team.capacity.toLocaleString(locale)} {t('seats')}</span> : null,
                     ]
                       .filter(Boolean)
                       .flatMap((item, index) => (index ? [<span key={`sep-${index}`} aria-hidden> · </span>, item] : [item]))}
@@ -243,7 +236,7 @@ export default function TeamDetail() {
                     </div>
                     <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
                       <p className="text-2xs uppercase tracking-eyebrow text-white/60">{t('formShort')}</p>
-                      <p className="mt-1 text-sm font-semibold">{getFormScore(topRatedPlayer).label}</p>
+                      <p className="mt-1 text-sm font-semibold">{t(formLabelKey[getFormScore(topRatedPlayer).label])}</p>
                     </div>
                   </div>
                   <Link
@@ -329,8 +322,15 @@ export default function TeamDetail() {
             <SquadTable players={players} />
           </TabsContent>
 
-          <TabsContent value="results" className="stat-card">
-            <ResultsTimeline matches={[...teamMatches].reverse()} team={team} />
+          <TabsContent value="results" className="grid items-start gap-4 lg:grid-cols-2">
+            <section className="stat-card" aria-labelledby="team-next-heading">
+              <h2 id="team-next-heading" className="mb-4 text-lg font-semibold tracking-tight">{t('nextMatches')}</h2>
+              <ResultsTimeline matches={[...upcoming.slice(0, 8), ...calledOff]} team={team} />
+            </section>
+            <section className="stat-card" aria-labelledby="team-results-heading">
+              <h2 id="team-results-heading" className="mb-4 text-lg font-semibold tracking-tight">{t('tabResults')}</h2>
+              <ResultsTimeline matches={results} team={team} />
+            </section>
           </TabsContent>
 
           <TabsContent value="statistics" className="grid gap-4">
