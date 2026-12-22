@@ -21,8 +21,9 @@ describe('routeMeta', () => {
   })
 
   it('maps top-level sections, including nested World Cup routes', () => {
-    expect(routeMeta('/live', t).title).toBe(de.liveScores)
-    expect(routeMeta('/live', t).leagueId).toBeUndefined()
+    expect(routeMeta('/', t).title).toBe(de.today)
+    expect(routeMeta('/', t).leagueId).toBeUndefined()
+    expect(routeMeta('/favorites', t).title).toBe(de.favorites)
     expect(routeMeta('/world-cup-2026/bracket', t).title).toBe(de.worldCup2026)
   })
 })

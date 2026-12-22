@@ -6,12 +6,14 @@ import { ArrowUpDown, Search } from 'lucide-react'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { ErrorState } from '@/components/shared/StatusStates'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/contexts/LocaleContext'
 import { Freshness } from '@/components/shared/Freshness'
 import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
+import { useUrlState, useUrlText } from '@/hooks/useUrlState'
 import { leagues } from '@/lib/leagues'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { League, LeagueId, LeaguePlayer } from '@/services/types'
@@ -20,6 +22,8 @@ type SortKey = 'goals' | 'assists' | 'contributions' | 'appearances'
 
 const PAGE_SIZE = 48
 const ALL_LEAGUE_IDS = leagues.map((league) => league.id)
+const LEAGUE_FILTERS: readonly (LeagueId | 'all')[] = ['all', ...ALL_LEAGUE_IDS]
+const SORT_KEYS: readonly SortKey[] = ['goals', 'assists', 'contributions', 'appearances']
 
 const sorters: Record<SortKey, (a: LeaguePlayer, b: LeaguePlayer) => number> = {
   goals: (a, b) => b.player.goals - a.player.goals || b.player.assists - a.player.assists,
@@ -32,48 +36,51 @@ function PlayerCard({ entry, league, rank }: { entry: LeaguePlayer; league: Leag
   const { t } = useLocale()
   const { player, team } = entry
   return (
-    <Link to={`/${player.leagueId}/player/${player.id}`} className="stat-card interactive-card group flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-3">
-        <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground">{rank}</span>
-        <AssetImage
-          src={player.photo}
-          fallbackSrc={[...(player.photoSources ?? []), createPlayerAvatar(initialsFromName(player.name), team.primaryColor ?? league.color)]}
-          alt=""
-          className="h-12 w-12 shrink-0 rounded-full bg-muted object-cover ring-2 ring-border/40"
-          loading="lazy"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold leading-tight">{player.name}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: team.primaryColor ?? league.color }} />
-            {team.shortName}
-            <span aria-hidden>·</span>
-            {league.abbreviation}
-          </p>
-        </div>
-      </div>
-      <dl className="mt-auto grid grid-cols-3 gap-1.5">
-        {[
-          [t('goals'), player.goals],
-          [t('assists'), player.assists],
-          [t('appearances'), player.appearances],
-        ].map(([label, value]) => (
-          <div key={label} className="surface-soft rounded-sm p-2 text-center">
-            <dd className="font-mono text-base font-bold leading-tight tabular-nums">{value}</dd>
-            <dt className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{label}</dt>
+    <div className="relative">
+      <Link to={`/${player.leagueId}/player/${player.id}`} className="stat-card interactive-card group flex h-full flex-col gap-3 p-4">
+        <div className="flex items-center gap-3 pr-8">
+          <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground">{rank}</span>
+          <AssetImage
+            src={player.photo}
+            fallbackSrc={[...(player.photoSources ?? []), createPlayerAvatar(initialsFromName(player.name), team.primaryColor ?? league.color)]}
+            alt=""
+            className="h-12 w-12 shrink-0 rounded-full bg-muted object-cover ring-2 ring-border/40"
+            loading="lazy"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold leading-tight">{player.name}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: team.primaryColor ?? league.color }} />
+              {team.shortName}
+              <span aria-hidden>·</span>
+              {league.abbreviation}
+            </p>
           </div>
-        ))}
-      </dl>
-    </Link>
+        </div>
+        <dl className="mt-auto grid grid-cols-3 gap-1.5">
+          {[
+            [t('goals'), player.goals],
+            [t('assists'), player.assists],
+            [t('appearances'), player.appearances],
+          ].map(([label, value]) => (
+            <div key={label} className="surface-soft rounded-sm p-2 text-center">
+              <dd className="font-mono text-base font-bold leading-tight tabular-nums">{value}</dd>
+              <dt className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{label}</dt>
+            </div>
+          ))}
+        </dl>
+      </Link>
+      <FavoriteStar kind="player" entry={{ id: player.id, leagueId: player.leagueId, name: player.name, image: player.photo }} className="absolute right-1.5 top-1.5" />
+    </div>
   )
 }
 
 export default function PlayersExplorer() {
   const { t } = useLocale()
-  const [selectedLeagueId, setSelectedLeagueId] = useState<LeagueId | 'all'>('all')
-  const [query, setQuery] = useState('')
+  const [selectedLeagueId, setSelectedLeagueId] = useUrlState('league', LEAGUE_FILTERS, 'all')
+  const [query, setQuery] = useUrlText('q')
   const deferredQuery = useDeferredValue(query)
-  const [sortBy, setSortBy] = useState<SortKey>('goals')
+  const [sortBy, setSortBy] = useUrlState('sort', SORT_KEYS, 'goals')
   const [visible, setVisible] = useState(PAGE_SIZE)
 
   const leagueIds = useMemo(() => (selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]), [selectedLeagueId])
@@ -132,7 +139,7 @@ export default function PlayersExplorer() {
                   setSelectedLeagueId(item.key)
                   setVisible(PAGE_SIZE)
                 }}
-                className={`app-pill min-h-9 cursor-pointer px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`app-pill min-h-11 cursor-pointer px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   selectedLeagueId === item.key ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -140,10 +147,10 @@ export default function PlayersExplorer() {
               </button>
             ),
           )}
-          <label className="surface-soft ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+          <label className="surface-soft ml-auto flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
             <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="sr-only">{t('sortBy')}</span>
-            <select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortKey)} className="bg-transparent font-medium text-foreground outline-none">
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value as SortKey)} className="min-h-11 bg-transparent font-medium text-foreground outline-none">
               <option value="goals">{t('sortGoals')}</option>
               <option value="assists">{t('sortAssists')}</option>
               <option value="contributions">{t('sortContributions')}</option>
@@ -165,7 +172,7 @@ export default function PlayersExplorer() {
               {failed.length > 0 ? <span className="ml-2">· {t('someLeaguesUnavailable', { leagues: failed.map((id) => leagueById.get(id)!.name).join(', ') })}</span> : null}
             </p>
 
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy={isPending}>
+            <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3" aria-busy={isPending}>
               {isPending && !players.length
                 ? Array.from({ length: 9 }, (_, index) => <Skeleton key={index} className="h-40 rounded-lg" />)
                 : null}

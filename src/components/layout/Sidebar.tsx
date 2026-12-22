@@ -24,7 +24,7 @@ export function Sidebar() {
       className="surface-panel fixed left-shell-gutter top-shell-gutter z-nav hidden h-[calc(100dvh-2*var(--fg-shell-gutter))] w-sidebar overflow-hidden rounded-2xl md:flex md:flex-col"
     >
       <Link
-        to="/premier-league"
+        to="/"
         className="app-grid-lines relative flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <BrandLogo subtitle={t('liveDashboard')} />
@@ -38,6 +38,19 @@ export function Sidebar() {
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => navLinkClass(item.tone, isActive)}>
               <item.icon className={cn('h-4 w-4', iconTone[item.tone ?? 'default'])} aria-hidden />
               {t(item.labelKey)}
+            </NavLink>
+          ))}
+        </div>
+
+        <SectionLabel>{t('leagues')}</SectionLabel>
+        <div className="space-y-0.5 px-3">
+          {leagues.map((league) => (
+            <NavLink key={league.id} to={`/${league.id}`} className={({ isActive }) => navLinkClass(undefined, isActive, 'py-1.5')}>
+              <img src={league.logo} alt="" width={32} height={32} decoding="async" className="h-8 w-8 shrink-0 rounded-sm bg-white/90 object-contain p-1" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{league.name}</span>
+                <span className="block truncate text-2xs text-muted-foreground">{t(leagueCountryKey[league.id])}</span>
+              </span>
             </NavLink>
           ))}
         </div>
@@ -62,19 +75,6 @@ export function Sidebar() {
               </NavLink>
             ))}
           </div>
-        </div>
-
-        <SectionLabel>{t('leagues')}</SectionLabel>
-        <div className="space-y-0.5 px-3">
-          {leagues.map((league) => (
-            <NavLink key={league.id} to={`/${league.id}`} className={({ isActive }) => navLinkClass(undefined, isActive, 'py-1.5')}>
-              <img src={league.logo} alt="" width={32} height={32} decoding="async" className="h-8 w-8 shrink-0 rounded-sm bg-white/90 object-contain p-1" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{league.name}</span>
-                <span className="block truncate text-2xs text-muted-foreground">{t(leagueCountryKey[league.id])}</span>
-              </span>
-            </NavLink>
-          ))}
         </div>
       </nav>
 

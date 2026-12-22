@@ -363,6 +363,21 @@
     transform: scale(0.96);
   }
 
+  /* A new goal: the score keeps a tint while the highlight is on; the pulse is
+   * extra and drops out with reduced motion. Needs the
+   * foreground colour as text: 6:1 at the peak in dark mode, live red has less. */
+  @keyframes fg-goal {
+    50% {
+      background-color: hsl(var(--warning) / 0.4);
+      transform: scale(1.12);
+    }
+  }
+
+  .fg-goal {
+    background-color: hsl(var(--warning) / 0.25);
+    animation: fg-goal 900ms var(--fg-ease-standard) 3;
+  }
+
   /* Image loading shimmer — shown behind AssetImage while src loads */
   .img-placeholder {
     background: linear-gradient(

@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { NotFoundError } from '@/services/errors'
+import { makeTeam } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderWithProviders'
 
 import TeamDetail from './TeamDetail'
@@ -22,7 +24,7 @@ vi.mock('@/services/espn/scores', () => ({ getDayScores: vi.fn(async () => ({ ma
 const football = await import('@/services/footballData')
 const getTeam = vi.mocked(football.getTeam)
 
-const renderTeam = () => renderRoute(<TeamDetail />, { path: '/:leagueId/team/:teamId', url: '/premier-league/team/999' })
+const renderTeam = (search = '') => renderRoute(<TeamDetail />, { path: '/:leagueId/team/:teamId', url: `/premier-league/team/999${search}` })
 
 afterEach(() => vi.clearAllMocks())
 
@@ -41,5 +43,18 @@ describe('TeamDetail states', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /erneut versuchen|try again/i })).toBeInTheDocument()
+  })
+
+  it('opens the tab named in the URL and follows the club with a star', async () => {
+    getTeam.mockResolvedValue(makeTeam(0) as Awaited<ReturnType<typeof football.getTeam>>)
+    renderTeam('?tab=form')
+
+    expect(await screen.findByRole('tab', { selected: true })).toHaveTextContent('Form')
+    await userEvent.click(screen.getByRole('tab', { name: 'Kader' }))
+    expect(await screen.findByRole('tab', { name: 'Kader', selected: true })).toBeInTheDocument()
+
+    const follow = screen.getByRole('button', { name: 'Folgen' })
+    await userEvent.click(follow)
+    expect(follow).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -73,6 +73,58 @@ export function refreshLeague(queryClient: QueryClient, leagueId: LeagueId, seas
   ])
 }
 
+/** While table and results disagree, the table is asked for again this often … */
+const CATCH_UP_MS = 60_000
+/** … but not forever: a lasting difference is a problem of the feed. */
+const CATCH_UP_TRIES = 20
+
+/** Automatic reloads of one league, shared by every component that shows it. */
+interface LeagueReloads {
+  /** Mounted components waiting for the table to catch up. */
+  waiting: number
+  timer: number | undefined
+  lastCatchUp: number
+  /** The day whose midnight reload has been made. */
+  day: string | undefined
+}
+
+const reloadsByClient = new WeakMap<QueryClient, Map<string, LeagueReloads>>()
+
+function leagueReloads(queryClient: QueryClient, leagueId: LeagueId, season: string): LeagueReloads {
+  const leagues = reloadsByClient.get(queryClient) ?? new Map<string, LeagueReloads>()
+  reloadsByClient.set(queryClient, leagues)
+  const key = `${leagueId}|${season}`
+  const reloads = leagues.get(key) ?? { waiting: 0, timer: undefined, lastCatchUp: 0, day: undefined }
+  leagues.set(key, reloads)
+  return reloads
+}
+
+/**
+ * Reloads the table every minute until the returned function is called. More
+ * callers for the same league join the running timer instead of adding one.
+ */
+function catchUpTable(queryClient: QueryClient, leagueId: LeagueId, season: string): () => void {
+  const reloads = leagueReloads(queryClient, leagueId, season)
+  reloads.waiting += 1
+  if (reloads.waiting === 1) {
+    let tries = 0
+    const reload = () => {
+      if (document.visibilityState !== 'hidden') {
+        tries += 1
+        reloads.lastCatchUp = Date.now()
+        void refreshLeague(queryClient, leagueId, season, { tableOnly: true })
+      }
+      if (tries < CATCH_UP_TRIES) reloads.timer = window.setTimeout(reload, CATCH_UP_MS)
+    }
+    // At once, unless the page shown before has just asked.
+    reloads.timer = window.setTimeout(reload, Math.max(0, reloads.lastCatchUp + CATCH_UP_MS - Date.now()))
+  }
+  return () => {
+    reloads.waiting -= 1
+    if (reloads.waiting === 0) window.clearTimeout(reloads.timer)
+  }
+}
+
 /** For the refresh buttons: reloads the given leagues now. */
 export function useRefreshLeagues(leagueIds: LeagueId[]) {
   const { season } = useDataSource()
@@ -101,6 +153,9 @@ export function useMatches(leagueId: LeagueId | undefined) {
   useEffect(() => {
     if (!leagueId || shownDay.current === today) return
     shownDay.current = today
+    const reloads = leagueReloads(queryClient, leagueId, season)
+    if (reloads.day === today) return
+    reloads.day = today
     void refreshLeague(queryClient, leagueId, season)
   }, [leagueId, queryClient, season, today])
 
@@ -109,11 +164,6 @@ export function useMatches(leagueId: LeagueId | undefined) {
     select: useCallback((matches: Match[]) => withMatchdays(mergeScores(matches, scores?.matches), matchdays), [matchdays, scores]),
   })
 }
-
-/** While table and results disagree, the table is asked for again this often … */
-const CATCH_UP_MS = 60_000
-/** … but not forever: a lasting difference is a problem of the feed. */
-const CATCH_UP_TRIES = 20
 
 /**
  * Everything the league table shows: the official rows with form, the live
@@ -125,7 +175,8 @@ export function useLeagueTable(leagueId: LeagueId | undefined) {
   const { season } = useDataSource()
   const queryClient = useQueryClient()
   const summary = useLeagueSummary(leagueId)
-  const { data: matches } = useMatches(leagueId)
+  const matchesQuery = useMatches(leagueId)
+  const matches = matchesQuery.data
   const now = useNow()
   const rows = summary.data?.standings
   const official = useMemo(() => football.withRecentForm(rows ?? [], matches), [rows, matches])
@@ -135,19 +186,10 @@ export function useLeagueTable(leagueId: LeagueId | undefined) {
   const behind = mismatches.length > 0
   useEffect(() => {
     if (!leagueId || !behind) return
-    let tries = 0
-    const reload = () => {
-      if (document.visibilityState === 'hidden') return
-      tries += 1
-      if (tries >= CATCH_UP_TRIES) window.clearInterval(timer)
-      void refreshLeague(queryClient, leagueId, season, { tableOnly: true })
-    }
-    const timer = window.setInterval(reload, CATCH_UP_MS)
-    reload()
-    return () => window.clearInterval(timer)
+    return catchUpTable(queryClient, leagueId, season)
   }, [behind, leagueId, queryClient, season])
 
-  return { summary, matches, official, live, mismatches }
+  return { summary, matches, matchesQuery, official, live, mismatches }
 }
 
 export function useTeam(leagueId: LeagueId | undefined, teamId: string | undefined) {

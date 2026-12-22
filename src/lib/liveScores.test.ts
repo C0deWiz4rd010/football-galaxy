@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Match, Standing } from '@/services/types'
 import { makeTeam } from '@/test/fixtures'
 
-import { mergeScores, pollInterval, sortForTicker } from './liveScores'
+import { dayPollInterval, mergeScores, pollInterval, sortForTicker } from './liveScores'
 import { buildLiveTable } from './liveTable'
 
 const NOW = Date.parse('2026-12-26T15:30:00Z')
@@ -39,6 +39,13 @@ describe('pollInterval', () => {
     expect(pollInterval([match('1', 'FINISHED', -200), match('2', 'POSTPONED')], NOW)).toBe(false)
     expect(pollInterval([], NOW)).toBe(false)
   })
+})
+
+it('polls other days only while a match is running', () => {
+  const overdue = match('1', 'SCHEDULED', -24 * 60)
+  expect(dayPollInterval([overdue], '2026-12-25', NOW)).toBe(false)
+  expect(dayPollInterval([overdue, match('2', 'LIVE', -20)], '2026-12-25', NOW)).toBe(15_000)
+  expect(dayPollInterval([match('1', 'SCHEDULED', 10)], '2026-12-26', NOW)).toBe(30_000)
 })
 
 it('lists running matches first', () => {

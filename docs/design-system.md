@@ -348,6 +348,13 @@ generated avatar / empty-state.
 - Running matches show the `live` colour; moved table rows glide via `useFlip`
   and carry an arrow with a number, never colour alone.
 
+### 9.13 Following and page state
+
+- One symbol for following: `FavoriteStar` (`MatchStar` in match rows), 44 px,
+  beside a link and never inside it.
+- Filters, sorting, tabs and the chosen day live in the URL via `useUrlState` /
+  `useUrlText`; defaults are left out of the address.
+
 ---
 
 ## 10. Definition of done (per surface)

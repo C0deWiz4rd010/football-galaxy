@@ -12,7 +12,8 @@ export const routeModules = {
   compare: () => import('@/pages/Compare'),
   coach: () => import('@/pages/CoachDetail'),
   league: () => import('@/pages/LeagueDashboard'),
-  live: () => import('@/pages/LiveScoresPage'),
+  favorites: () => import('@/pages/FavoritesPage'),
+  today: () => import('@/pages/TodayPage'),
   player: () => import('@/pages/PlayerDetail'),
   players: () => import('@/pages/PlayersExplorer'),
   settings: () => import('@/pages/Settings'),
@@ -27,9 +28,9 @@ type RouteModule = keyof typeof routeModules
 
 function moduleFor(segments: string[]): RouteModule | undefined {
   const [first, second, , fourth] = segments
-  if (!first) return 'league'
+  if (!first) return 'today'
   if (first === 'world-cup-2026') return 'worldCup'
-  if (first in routeModules && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'coach') {
+  if (first in routeModules && first !== 'today' && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'coach') {
     return first as RouteModule
   }
   if (!isLeagueId(first)) return undefined

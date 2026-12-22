@@ -5,7 +5,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 import { DEV_PROXY_URL, normalizeProxyBase } from './src/services/config/proxyUrl'
-import { espnSlugByLeague, leagueCoreUrls } from './src/services/espn/endpoints'
+import { dayScoreboardUrl, espnDays, espnSlugByLeague, leagueCoreUrls, requestedDay } from './src/services/espn/endpoints'
 
 /** Preloads the Latin Inter file so text does not swap fonts after first paint. */
 function preloadMainFont(): Plugin {
@@ -28,26 +28,35 @@ function preloadMainFont(): Plugin {
 }
 
 /**
- * Starts the league dashboard's four data requests from index.html, while the
- * JavaScript is still downloading: an inline script picks the league from the
- * URL and adds `<link rel="preload" as="fetch">` for exactly the URLs the
- * fetch client will request, so the app reuses those responses.
+ * Starts the first data requests from index.html, while the JavaScript is still
+ * downloading: a league's four core calls below `/<league>`, the five
+ * scoreboards of the shown day on the start page. An inline script adds
+ * `<link rel="preload" as="fetch">` for exactly the URLs the fetch client will
+ * request, so the app reuses those responses.
  */
-function preloadLeagueData(): Plugin {
+function preloadPageData(): Plugin {
   let script = ''
   return {
-    name: 'fg-preload-league-data',
+    name: 'fg-preload-page-data',
     configResolved(config) {
       const proxy = normalizeProxyBase(
         config.env.VITE_LIVE_DATA_PROXY_URL ||
           (config.command === 'serve' && config.env.VITE_DISABLE_DEV_LIVE_PROXY !== 'true' ? DEV_PROXY_URL : ''),
       )
       if (!proxy) return
-      const urls = Object.fromEntries(
-        Object.entries(espnSlugByLeague).map(([leagueId, slug]) => [leagueId, Object.values(leagueCoreUrls(slug))]),
-      )
-      // "/" redirects to the Premier League.
-      script = `(function(){var u=${JSON.stringify(urls)},b=${JSON.stringify(config.base)},p=${JSON.stringify(proxy)};var s=location.pathname.indexOf(b)===0?location.pathname.slice(b.length).split('/')[0]:'';var l=u[s||'premier-league'];if(!l)return;l.forEach(function(t){var e=document.createElement('link');e.rel='preload';e.as='fetch';e.crossOrigin='anonymous';e.href=p+'?target='+encodeURIComponent(t);document.head.appendChild(e)})})()`
+      const slugs = Object.entries(espnSlugByLeague)
+      const leagueUrls = Object.fromEntries(slugs.map(([leagueId, slug]) => [leagueId, Object.values(leagueCoreUrls(slug))]))
+      const dayUrls = slugs.map(([, slug]) => dayScoreboardUrl(slug, '%day'))
+      script = `(function(){
+var base=${JSON.stringify(config.base)},proxy=${JSON.stringify(proxy)},leagues=${JSON.stringify(leagueUrls)},days=${JSON.stringify(dayUrls)};
+var espnDays=${espnDays.toString()};
+var requestedDay=${requestedDay.toString()};
+if(location.pathname.indexOf(base)!==0)return;
+var page=location.pathname.slice(base.length).split('/')[0],urls=leagues[page];
+// "/live" redirects to today.
+if(page===''||page==='live'){urls=[];espnDays(requestedDay(page?'':location.search,Date.now())).forEach(function(day){days.forEach(function(url){urls.push(url.replace('%day',day))})})}
+if(urls)urls.forEach(function(url){var link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';link.href=proxy+'?target='+encodeURIComponent(url);document.head.appendChild(link)})
+})()`
     },
     transformIndexHtml() {
       return script ? [{ tag: 'script', injectTo: 'head-prepend', children: script }] : []
@@ -59,7 +68,6 @@ function preloadLeagueData(): Plugin {
 const SITEMAP_PATHS = [
   '',
   ...Object.keys(espnSlugByLeague),
-  'live',
   'players',
   'teams',
   'compare',
@@ -115,7 +123,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  plugins: [react(), preloadMainFont(), preloadLeagueData(), siteFiles()],
+  plugins: [react(), preloadMainFont(), preloadPageData(), siteFiles()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

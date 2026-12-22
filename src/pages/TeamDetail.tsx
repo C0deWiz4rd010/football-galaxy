@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { Heart, Shield, Sparkles, Users, Zap } from 'lucide-react'
+import { Shield, Sparkles, Star, Users, Zap } from 'lucide-react'
 import { TeamMatchGoalsChart, TeamPointsTrendChart, TeamProfileRadar } from '@/components/team/TeamCharts'
 import { ResultsTimeline } from '@/components/team/ResultsTimeline'
 import { SquadTable } from '@/components/team/SquadTable'
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
+import { useUrlState } from '@/hooks/useUrlState'
 import { useLeagueTable, useRefreshLeagues, useSquad, useTeam, useTeamMatches } from '@/hooks/queries/football'
 import { isNotFoundError } from '@/services/errors'
 import { formFromMatches } from '@/services/footballData'
@@ -28,6 +29,9 @@ import { formLabelKey, getFormScore } from '@/lib/player-ratings'
 import { createPlayerAvatar, createTeamCrest, FALLBACK_TEAM_COLORS, initialsFromName } from '@/lib/visualAssets'
 import { isLeagueId } from '@/lib/leagues'
 import { useEntityTitle } from '@/app/documentMeta'
+
+const TABS = ['overview', 'squad', 'results', 'statistics', 'form'] as const
+type Tab = (typeof TABS)[number]
 
 export default function TeamDetail() {
   const { locale, t } = useLocale()
@@ -46,6 +50,7 @@ export default function TeamDetail() {
   const standingsWithForm = live?.standings ?? official
   const refresh = useRefreshLeagues(useMemo(() => (leagueId ? [leagueId] : []), [leagueId]))
   const favorites = useFavorites()
+  const [tab, setTab] = useUrlState<Tab>('tab', TABS, 'overview')
   const { upcoming, results, calledOff } = useMemo(() => splitMatches(matches ?? []), [matches])
 
   if (!enabled || notFound) {
@@ -144,15 +149,11 @@ export default function TeamDetail() {
                 <div className="fg-press">
                   <Button
                     variant="secondary"
+                    className="h-11"
+                    aria-pressed={favorites.isTeamFavorite(team.id)}
                     onClick={() => favorites.toggleTeam({ id: team.id, leagueId: team.leagueId, name: team.name, image: team.crest })}
                   >
-                    <Heart
-                      className={
-                        favorites.isTeamFavorite(team.id)
-                          ? 'h-4 w-4 fill-red-500 text-red-500'
-                          : 'h-4 w-4'
-                      }
-                    />
+                    <Star className={favorites.isTeamFavorite(team.id) ? 'h-4 w-4 fill-current text-warning-fg' : 'h-4 w-4'} aria-hidden />
                     {t('follow')}
                   </Button>
                 </div>
@@ -262,7 +263,7 @@ export default function TeamDetail() {
           onRefresh={refresh}
           className="mb-3"
         />
-        <Tabs defaultValue="overview">
+        <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
           <div className="overflow-x-auto pb-1">
             <TabsList className="min-w-max">
               <TabsTrigger value="overview">{t('tabOverview')}</TabsTrigger>

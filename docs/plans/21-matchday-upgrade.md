@@ -1,6 +1,6 @@
 # 21 – Matchday-Upgrade: richtige Daten, live, interaktiv
 
-Status: aktiv, Phase 1 abgeschlossen, Phase 2 umgesetzt (Abnahme offen) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
+Status: aktiv, Phasen 1 und 2 abgeschlossen, Phase 3 umgesetzt (Abnahme offen) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
 
 ## Context
 
@@ -240,7 +240,7 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Zwischen 768 und etwa 1100 px muss man die Tabelle für die Form-Spalte seitlich scrollen (bestand schon vorher) → Phase 5, Schritt Q.
 - PHP-Proxy: unverändert in dieser Phase, lokal nicht testbar.
 
-### Phase 2 – Aktualität (22.12.2026): umgesetzt, Abnahme offen
+### Phase 2 – Aktualität (22.12.2026): abgeschlossen
 
 - **F** Beide Proxys senden `x-proxy-fetched-at`, das Datenalter zählt ab dem Abruf beim Anbieter. Ein gemeinsames Element `components/shared/Freshness.tsx` (Alter, Quelle, Aktualisieren) auf Liga, Live, Team, Spieler und beiden Explorern.
 - **G** `LiveMatch` entfällt. Ein Mapper (`services/espn/mapMatch.ts`) und eine Tagesabfrage je Liga (`services/espn/scores.ts`); `mergeScores` legt die Stände von heute über den Spielplan. Eigene Proxy-Regel: Tagesabfrage 10 Sek., Monatsabfrage weiter 10 Min.
@@ -260,3 +260,26 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 **Offen:**
 - Echte Live-Spiele: ab 26.12.2026 prüfen (Verzögerung, Halbzeit-Anzeige, ob ESPN laufende Spiele in die Tabelle einrechnet).
 - PHP-Proxy: Kopfzeile ergänzt, lokal nicht testbar; der Vertragstest läuft im CI.
+
+### Phase 3 – Heute-Seite und Navigation (23.12.2026): umgesetzt, Abnahme offen
+
+- **J** Startseite `/` (`pages/TodayPage.tsx`, `components/today/`, `lib/today.ts`): Datumsleiste und Kalender, Favoriten → laufende Spiele → Ligen (einklappbar), Filter mit Anzahl, Torschützen und Rote Karten, neue Tore leuchten 8 Sek. und werden angesagt. Spielfreie Tage zeigen den nächsten Spieltag mit Countdown. `/live` leitet auf den Live-Filter um, der Daten-Preload lädt die Tagesabfragen vor.
+- **K** Mobile Leiste Heute, Liga, Favoriten, Suche, Mehr. Ligawechsel oben auf der Ligaseite, am Handy auch per Wischen. Filter, Sortierung, Tabs und Spieltag stehen in der URL (`hooks/useUrlState.ts`). Die Suche zeigt ohne Eingabe zuletzt Geöffnetes und Favoriten.
+- **L** Einladung zur Klubauswahl beim ersten Besuch, Seite `/favorites` mit Platz, Form, nächstem Spiel und letztem Ergebnis, Reihenfolge änderbar. Ein Stern (`FavoriteStar`) an Tabelle, Spiel, Spieler und Team ersetzt das Herz.
+
+**Abweichungen vom Plan:**
+- ESPN lehnt Abfragen über einen Datumsbereich ab (HTTP 400). Der nächste Spieltag kommt aus den Monatsabfragen: erst der laufende Monat, weitere (höchstens drei) nur bei Bedarf.
+- Kurz nach Mitternacht (bis 3 Uhr) zeigt die Heute-Seite auch noch laufende Spiele des Vortags.
+- Beendete Spiele haben keinen Stern mehr. Gemerkte Spiele verschwinden drei Tage nach dem Anpfiff, sobald die Favoriten-Seite geöffnet wird; verlegte bleiben.
+- Zwischen 1280 und 1440 px zeigt die Ligatabelle keine Tore-Spalte und nur drei Form-Ergebnisse, unter 1024 px keine Form. Dafür passt sie ohne seitliches Scrollen (offener Punkt aus Phase 1).
+
+**Geprüft:**
+- Lint, Typprüfung, 217 Tests, Proxy-Vertragstest, Build; `verify:data` in allen fünf Ligen ohne Abweichung.
+- Zwei Durchgänge mit unabhängigen Prüf-Agenten; die bestätigten Befunde sind behoben.
+- Browser: Heute, Liga, Favoriten und Klubauswahl bei 375 px, Heute, Liga und Spieler-Explorer bei 768 px, Heute und Liga bei 1280 px, dazu hell, dunkel und Englisch in Stichproben. „Zurück“ stellt Tag und Filter wieder her. Simuliertes Bundesliga-Spiel: Tor nach 12,5 Sek. sichtbar, hervorgehoben und angesagt.
+
+**Offen:**
+- Echte Live-Spiele: ab 26.12.2026 prüfen.
+- Wischen nur mit simulierten Berührungen geprüft, nicht auf einem echten Handy; Screenreader ebenfalls nicht.
+- Startlast nach dem Umbau noch nicht gegen das Ziel von 150 KB gemessen → Phase 8, Schritt Y.
+- Bei neuem Verbindungsaufbau zu ESPN dauerte ein Tag teils rund 4 Sek., danach etwa 0,5 Sek.

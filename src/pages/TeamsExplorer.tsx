@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ArrowUpDown, Search, Shield, Trophy, Users } from 'lucide-react'
@@ -6,6 +6,7 @@ import { ArrowUpDown, Search, Shield, Trophy, Users } from 'lucide-react'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { Badge } from '@/components/ui/badge'
 import { useLocale } from '@/contexts/LocaleContext'
@@ -16,15 +17,18 @@ import { ErrorState } from '@/components/shared/StatusStates'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Freshness } from '@/components/shared/Freshness'
 import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
+import { useUrlState, useUrlText } from '@/hooks/useUrlState'
 import type { LeagueId } from '@/services/types'
 
 const ALL_LEAGUE_IDS = leagues.map((league) => league.id)
+const LEAGUE_FILTERS: readonly (LeagueId | 'all')[] = ['all', ...ALL_LEAGUE_IDS]
+const SORT_KEYS = ['position', 'points', 'goalDifference'] as const
 
 export default function TeamsExplorer() {
   const { t } = useLocale()
-  const [selectedLeagueId, setSelectedLeagueId] = useState<LeagueId | 'all'>('all')
-  const [query, setQuery] = useState('')
-  const [sortBy, setSortBy] = useState<'position' | 'points' | 'goalDifference'>('position')
+  const [selectedLeagueId, setSelectedLeagueId] = useUrlState('league', LEAGUE_FILTERS, 'all')
+  const [query, setQuery] = useUrlText('q')
+  const [sortBy, setSortBy] = useUrlState<(typeof SORT_KEYS)[number]>('sort', SORT_KEYS, 'position')
 
   const leagueIds = useMemo(() => (selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]), [selectedLeagueId])
   const refresh = useRefreshLeagues(leagueIds)
@@ -88,8 +92,10 @@ export default function TeamsExplorer() {
 
             <div className="grid gap-3 sm:grid-cols-[minmax(0,240px)_auto]">
               <label className="surface-soft flex items-center gap-2 rounded-lg px-3 py-3 focus-within:ring-2 focus-within:ring-ring">
-                <Search className="h-4 w-4 text-muted-foreground" />
+                <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="sr-only">{t('searchTeamsPlaceholder')}</span>
                 <input
+                  type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   className="w-full bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
@@ -106,7 +112,7 @@ export default function TeamsExplorer() {
                     type="button"
                     onClick={() => setSelectedLeagueId(item.key as LeagueId | 'all')}
                     aria-pressed={selectedLeagueId === item.key}
-                    className={`app-pill inline-flex min-h-10 cursor-pointer items-center px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedLeagueId === item.key ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground'}`}
+                    className={`app-pill inline-flex min-h-11 cursor-pointer items-center px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedLeagueId === item.key ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground'}`}
                   >
                     {item.label}
                   </button>
@@ -155,13 +161,12 @@ export default function TeamsExplorer() {
             </div>
           ) : null}
           {teams.map(({ league, standing, team }) => (
-            <Link
-              key={team.id}
-              to={`/${team.leagueId}/team/${team.id}`}
-              className="stat-card interactive-card flex h-full cursor-pointer flex-col p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+            <div key={team.id} className="relative">
+              <Link
+                to={`/${team.leagueId}/team/${team.id}`}
+                className="stat-card interactive-card flex h-full cursor-pointer flex-col p-4"
+              >
+                <div className="flex min-w-0 items-center gap-3 pr-8">
                   <AssetImage
                     src={team.crest}
                     fallbackSrc={[
@@ -182,42 +187,39 @@ export default function TeamsExplorer() {
                     <p className="truncate text-sm text-muted-foreground">{league.name}</p>
                   </div>
                 </div>
-                {standing ? (
-                  <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-center">
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Badge variant="outline">{team.shortName}</Badge>
+                  {standing ? <Badge>{t('positionInTable', { position: standing.position })}</Badge> : null}
+                </div>
+
+                <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
+                  <div className="surface-soft rounded-lg p-3">
                     <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
-                      {t('posShort')}
+                      {t('points')}
                     </p>
-                    <p className="text-xl font-bold">{standing.position}</p>
+                    <p className="mt-1 font-semibold">{standing?.points ?? '-'}</p>
                   </div>
-                ) : null}
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Badge variant="outline">{team.shortName}</Badge>
-                {standing ? <Badge>{t('positionInTable', { position: standing.position })}</Badge> : null}
-              </div>
-
-              <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
-                <div className="surface-soft rounded-lg p-3">
-                  <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('points')}
-                  </p>
-                  <p className="mt-1 font-semibold">{standing?.points ?? '-'}</p>
+                  <div className="surface-soft rounded-lg p-3">
+                    <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
+                      {t('goals')}
+                    </p>
+                    <p className="mt-1 font-semibold">{standing?.goalsFor ?? '-'}</p>
+                  </div>
+                  <div className="surface-soft rounded-lg p-3">
+                    <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
+                      {t('gdShort')}
+                    </p>
+                    <p className="mt-1 font-semibold">{standing?.goalDifference ?? '-'}</p>
+                  </div>
                 </div>
-                <div className="surface-soft rounded-lg p-3">
-                  <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('goals')}
-                  </p>
-                  <p className="mt-1 font-semibold">{standing?.goalsFor ?? '-'}</p>
-                </div>
-                <div className="surface-soft rounded-lg p-3">
-                  <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('gdShort')}
-                  </p>
-                  <p className="mt-1 font-semibold">{standing?.goalDifference ?? '-'}</p>
-                </div>
-              </div>
-            </Link>
+              </Link>
+              <FavoriteStar
+                kind="team"
+                entry={{ id: team.id, leagueId: team.leagueId, name: team.name, image: team.crest }}
+                className="absolute right-1.5 top-1.5"
+              />
+            </div>
           ))}
         </StaggerGridItem>
 

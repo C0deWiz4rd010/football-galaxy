@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { MatchStar } from '@/components/shared/MatchStar'
 import { useLocale } from '@/contexts/LocaleContext'
+import { useUrlParam } from '@/hooks/useUrlState'
 import { getCrestSources } from '@/lib/assetSources'
-import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
+import { currentMatchweekIndex, groupMatchweeks, type Matchweek } from '@/lib/matchweeks'
 import { calledOffKey } from '@/components/league/matchLabels'
 import { localDayKey } from '@/lib/matches'
 import { cn } from '@/lib/utils'
@@ -48,7 +50,7 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
   const homeWon = played && match.homeScore! > match.awayScore!
   const awayWon = played && match.awayScore! > match.homeScore!
   return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-2 text-sm">
+    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1 py-1 text-sm sm:gap-2">
       <TeamCell team={match.homeTeam} align="right" emphasis={!played || homeWon || !awayWon} />
       <span
         className={cn(
@@ -60,8 +62,21 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
         {match.status === 'LIVE' ? <span className="sr-only"> ({t('liveShort')})</span> : null}
       </span>
       <TeamCell team={match.awayTeam} align="left" emphasis={!played || awayWon || !homeWon} />
+      <MatchStar match={match} className="-mr-2" />
     </li>
   )
+}
+
+/**
+ * The round a link points to, or -1. Date clusters are named after their first
+ * kick-off, so such a link still finds its round once matchday numbers arrive.
+ */
+function findRound(weeks: Matchweek[], id: string | null): number {
+  if (!id) return -1
+  const byId = weeks.findIndex((week) => week.id === id)
+  if (byId >= 0) return byId
+  const byStart = weeks.findIndex((week) => week.start === id)
+  return byStart >= 0 ? byStart : weeks.findIndex((week) => week.matches.some((match) => match.utcDate === id))
 }
 
 /**
@@ -72,10 +87,11 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
 export function MatchweekCard({ matches }: { matches?: Match[] }) {
   const { t, locale } = useLocale()
   const weeks = useMemo(() => groupMatchweeks(matches ?? []), [matches])
-  // By id, not by position: the numbering changes once the matchdays arrive.
-  const [pickedId, setPickedId] = useState<string | null>(null)
-  const pickedIndex = weeks.findIndex((item) => item.id === pickedId)
-  const index = pickedIndex >= 0 ? pickedIndex : currentMatchweekIndex(weeks)
+  const [round, setRound] = useUrlParam('round')
+  const currentIndex = currentMatchweekIndex(weeks)
+  const pickedIndex = findRound(weeks, round)
+  const index = pickedIndex >= 0 ? pickedIndex : currentIndex
+  const show = (next: number) => setRound(next === currentIndex ? undefined : weeks[next]?.id)
   const week = weeks[index]
 
   const intlLocale = locale === 'de' ? 'de-DE' : 'en-GB'
@@ -105,7 +121,7 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setPickedId(weeks[Math.max(0, index - 1)]!.id)}
+              onClick={() => show(index - 1)}
               disabled={index === 0}
               aria-label={t('previousRound')}
               className="flex size-11 items-center justify-center rounded-full border border-border/60 transition-colors hover:bg-foreground/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -124,7 +140,7 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
             </p>
             <button
               type="button"
-              onClick={() => setPickedId(weeks[Math.min(weeks.length - 1, index + 1)]!.id)}
+              onClick={() => show(index + 1)}
               disabled={index >= weeks.length - 1}
               aria-label={t('nextRound')}
               className="flex size-11 items-center justify-center rounded-full border border-border/60 transition-colors hover:bg-foreground/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

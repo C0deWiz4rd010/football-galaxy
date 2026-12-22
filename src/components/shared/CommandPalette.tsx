@@ -1,17 +1,43 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { Loader2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 
 import { AssetImage } from '@/components/shared/AssetImage'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useLocale } from '@/contexts/LocaleContext'
 import { MIN_SEARCH_LENGTH, useFootballSearch } from '@/hooks/queries/search'
+import { useFavorites } from '@/hooks/useFavorites'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { getLeague, leagueCountryKey, leagues } from '@/lib/leagues'
+import { addRecentPick, clearRecentPicks, readRecentPicks, type RecentPick } from '@/lib/recentSearches'
 import { exploreNav, toolsNav, worldCupNav } from '@/app/navigation'
+import { cn } from '@/lib/utils'
 import { createPlayerAvatar, createTeamCrest, initialsFromName } from '@/lib/visualAssets'
+
+const pathOf = (pick: RecentPick) => (pick.kind === 'league' ? `/${pick.leagueId}` : `/${pick.leagueId}/${pick.kind}/${pick.id}`)
+
+/** One club, player or league. `value` must be unique in the whole list, so each group adds its own prefix. */
+function PickItem({ value, pick, detail, onSelect }: { value: string; pick: RecentPick; detail: string; onSelect: () => void }) {
+  const league = getLeague(pick.leagueId)
+  const isPlayer = pick.kind === 'player'
+  const fallback = isPlayer
+    ? createPlayerAvatar(initialsFromName(pick.name), league.color)
+    : createTeamCrest(pick.kind === 'league' ? league.abbreviation : initialsFromName(pick.name), league.color, '#f4f4f5', 0)
+  return (
+    <CommandItem value={value} onSelect={onSelect}>
+      <AssetImage
+        src={pick.kind === 'league' ? league.logo : (pick.image ?? '')}
+        fallbackSrc={fallback}
+        alt=""
+        className={cn('mr-2 h-6 w-6 shrink-0', isPlayer ? 'rounded-full object-cover' : 'object-contain')}
+      />
+      <span className="truncate">{pick.name}</span>
+      <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{detail}</span>
+    </CommandItem>
+  )
+}
 
 export default function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate()
@@ -20,7 +46,8 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   const debouncedQuery = useDebouncedValue(query, 250)
   const search = useFootballSearch(open ? debouncedQuery : '')
   const normalized = query.trim().toLowerCase()
-
+  const favorites = useFavorites()
+  const [recent, setRecent] = useState(readRecentPicks)
 
   const go = useCallback(
     (to: string) => {
@@ -30,6 +57,11 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
     },
     [navigate, onOpenChange],
   )
+
+  const openPick = (pick: RecentPick) => {
+    setRecent((current) => addRecentPick(current, pick))
+    go(pathOf(pick))
+  }
 
   const navigation = useMemo(
     () =>
@@ -43,6 +75,10 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   const matches = (text: string) => !normalized || text.toLowerCase().includes(normalized)
   const navItems = navigation.filter((item) => matches(item.label))
   const leagueItems = leagues.filter((league) => matches(`${league.name} ${league.country} ${t(leagueCountryKey[league.id])}`))
+  const favoritePicks: RecentPick[] = [
+    ...favorites.teams.map((entry) => ({ ...entry, kind: 'team' as const })),
+    ...favorites.players.map((entry) => ({ ...entry, kind: 'player' as const })),
+  ]
   const teams = normalized.length >= MIN_SEARCH_LENGTH ? (search.data?.teams ?? []).slice(0, 6) : []
   const players = normalized.length >= MIN_SEARCH_LENGTH ? (search.data?.players ?? []).slice(0, 8) : []
   const isSearching = normalized.length >= MIN_SEARCH_LENGTH && (search.isFetching || debouncedQuery.trim().toLowerCase() !== normalized)
@@ -78,6 +114,46 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
               </CommandEmpty>
             ) : null}
 
+            {!normalized && recent.length ? (
+              <CommandGroup heading={t('recentSearches')}>
+                {recent.map((pick) => (
+                  <PickItem
+                    key={`${pick.kind}-${pick.id}`}
+                    value={`recent-${pick.kind}-${pick.id}`}
+                    pick={pick}
+                    detail={pick.kind === 'league' ? t(leagueCountryKey[pick.leagueId]) : getLeague(pick.leagueId).name}
+                    onSelect={() => openPick(pick)}
+                  />
+                ))}
+                <CommandItem
+                  value="recent-clear"
+                  className="text-muted-foreground"
+                  onSelect={() => {
+                    clearRecentPicks()
+                    setRecent([])
+                  }}
+                >
+                  <Trash2 className="mx-1 mr-3 size-4" aria-hidden />
+                  {t('clearRecentSearches')}
+                </CommandItem>
+              </CommandGroup>
+            ) : null}
+
+            {!normalized && favoritePicks.length ? (
+              <CommandGroup heading={t('favorites')}>
+                {favoritePicks.map((pick) => (
+                  <PickItem
+                    key={`${pick.kind}-${pick.id}`}
+                    value={`favorite-${pick.kind}-${pick.id}`}
+                    pick={pick}
+                    detail={getLeague(pick.leagueId).name}
+                    // Already one tap away here, so it does not take a recent slot.
+                    onSelect={() => go(pathOf(pick))}
+                  />
+                ))}
+              </CommandGroup>
+            ) : null}
+
             {navItems.length ? (
               <CommandGroup heading={t('quickNavigation')}>
                 {navItems.map((item) => (
@@ -90,29 +166,23 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
 
             {leagueItems.length ? (
               <CommandGroup heading={t('leaguesGroup', { count: leagueItems.length })}>
-                {leagueItems.map((league) => (
-                  <CommandItem key={league.id} value={`league-${league.id}`} onSelect={() => go(`/${league.id}`)}>
-                    <AssetImage src={league.logo} fallbackSrc={createTeamCrest(league.abbreviation, league.color, "#f4f4f5", 0)} alt="" className="mr-2 h-6 w-6 object-contain" />
-                    <span>{league.name}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">{t(leagueCountryKey[league.id])}</span>
-                  </CommandItem>
-                ))}
+                {leagueItems.map((league) => {
+                  const pick: RecentPick = { kind: 'league', id: league.id, leagueId: league.id, name: league.name }
+                  return <PickItem key={league.id} value={`league-${league.id}`} pick={pick} detail={t(leagueCountryKey[league.id])} onSelect={() => openPick(pick)} />
+                })}
               </CommandGroup>
             ) : null}
 
             {teams.length ? (
               <CommandGroup heading={t('teamsGroup', { count: teams.length })}>
                 {teams.map((team) => (
-                  <CommandItem key={team.id} value={`team-${team.id}`} onSelect={() => go(`/${team.leagueId}/team/${team.id}`)}>
-                    <AssetImage
-                      src={team.image ?? ''}
-                      fallbackSrc={createTeamCrest(initialsFromName(team.name), getLeague(team.leagueId).color, '#f4f4f5', 0)}
-                      alt=""
-                      className="mr-2 h-6 w-6 object-contain"
-                    />
-                    <span>{team.name}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">{getLeague(team.leagueId).name}</span>
-                  </CommandItem>
+                  <PickItem
+                    key={team.id}
+                    value={`team-${team.id}`}
+                    pick={team}
+                    detail={getLeague(team.leagueId).name}
+                    onSelect={() => openPick({ kind: 'team', id: team.id, leagueId: team.leagueId, name: team.name, image: team.image })}
+                  />
                 ))}
               </CommandGroup>
             ) : null}
@@ -120,16 +190,13 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
             {players.length ? (
               <CommandGroup heading={t('playersGroup', { count: players.length })}>
                 {players.map((player) => (
-                  <CommandItem key={player.id} value={`player-${player.id}`} onSelect={() => go(`/${player.leagueId}/player/${player.id}`)}>
-                    <AssetImage
-                      src={player.image ?? ''}
-                      fallbackSrc={createPlayerAvatar(initialsFromName(player.name), getLeague(player.leagueId).color)}
-                      alt=""
-                      className="mr-2 h-6 w-6 rounded-full object-cover"
-                    />
-                    <span>{player.name}</span>
-                    <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{player.subtitle ?? getLeague(player.leagueId).name}</span>
-                  </CommandItem>
+                  <PickItem
+                    key={player.id}
+                    value={`player-${player.id}`}
+                    pick={player}
+                    detail={player.subtitle ?? getLeague(player.leagueId).name}
+                    onSelect={() => openPick({ kind: 'player', id: player.id, leagueId: player.leagueId, name: player.name, image: player.image })}
+                  />
                 ))}
               </CommandGroup>
             ) : null}

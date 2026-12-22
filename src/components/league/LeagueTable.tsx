@@ -1,24 +1,28 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef } from 'react'
 
 import {
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
+  type Cell,
   type ColumnDef,
   type SortingState,
+  type Updater,
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { FormDots } from '@/components/shared/FormDots'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
 import { useFlip } from '@/hooks/useFlip'
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery'
+import { useUrlState } from '@/hooks/useUrlState'
 import { getCrestSources } from '@/lib/assetSources'
 import type { MessageKey } from '@/i18n/de'
 import type { LiveTable } from '@/lib/liveTable'
@@ -63,6 +67,11 @@ function Crest({ standing, size }: { standing: Standing; size: number }) {
   )
 }
 
+function FollowStar({ standing, className }: { standing: Standing; className?: string }) {
+  const { id, name, crest } = standing.team
+  return <FavoriteStar kind="team" entry={{ id, leagueId: standing.leagueId, name, image: crest }} className={className} />
+}
+
 const teamHref = (standing: Standing) => `/${standing.leagueId}/team/${standing.team.id}`
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 
@@ -96,29 +105,25 @@ function PlayingDot() {
   return <span role="img" aria-label={t('playingNow')} title={t('playingNow')} className="size-2 shrink-0 animate-pulse rounded-full bg-live motion-reduce:animate-none" />
 }
 
-/** Phone row: one tappable link per club, zone bar, points prominent. */
+/** Phone row: one tappable link per club with its star beside it, zone bar, points prominent. */
 const MobileRow = memo(function MobileRow({ standing, zone, favorite, movement, playing }: { standing: Standing; zone?: Zone; favorite: boolean; movement?: number; playing?: boolean }) {
   const { t } = useLocale()
   return (
-    <li data-flip={standing.team.id}>
+    <li data-flip={standing.team.id} className={cn('relative flex items-center rounded-md', favorite && 'bg-warning/5')}>
+      {zone ? <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-full', zoneBar[zone])} /> : null}
       <Link
         to={teamHref(standing)}
-        className={cn(
-          'relative flex min-h-14 items-center gap-3 rounded-md py-2 pl-3 pr-3 transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          favorite && 'bg-warning/5',
-        )}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2.5 transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {zone ? <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-full', zoneBar[zone])} /> : null}
         <span className="flex w-5 shrink-0 flex-col items-center font-mono text-sm tabular-nums text-muted-foreground">
           {standing.position}
           <Movement places={movement} />
         </span>
-        <Crest standing={standing} size={28} />
+        <Crest standing={standing} size={24} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold">{standing.team.name}</span>
             {playing ? <PlayingDot /> : null}
-            {favorite ? <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t('favoriteLegend')} /> : null}
           </span>
           <span className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
             <span>
@@ -128,24 +133,51 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite, movement, 
             <span>
               {t('gdShort')} {signed(standing.goalDifference)}
             </span>
-            {standing.form.length ? <FormDots form={standing.form.slice(-5)} className="ml-auto" /> : null}
+            {/* Narrow phones have room for the last three results only. */}
+            {standing.form.length ? <FormDots form={standing.form} className="ml-auto max-[429px]:[&>*:nth-last-child(n+4)]:hidden" /> : null}
           </span>
         </span>
-        <span className="w-9 shrink-0 text-right font-mono text-lg font-bold tabular-nums">
+        <span className="w-8 shrink-0 text-right font-mono text-lg font-bold tabular-nums">
           <Points standing={standing} />
         </span>
       </Link>
+      <FollowStar standing={standing} className="-mr-2" />
     </li>
   )
 })
 
-/** Columns that only fit from `lg` up; md keeps the essentials. */
-const wideOnly = new Set(['won', 'drawn', 'lost', 'goals'])
+/**
+ * Calls the cell instead of mounting it as a component (`flexRender`): the
+ * columns change with every live update, which would remount links and stars
+ * and drop the keyboard focus.
+ */
+function renderCell(cell: Cell<Standing, unknown>) {
+  const template = cell.column.columnDef.cell
+  return typeof template === 'function' ? template(cell.getContext()) : template
+}
+
+/**
+ * Columns that need room: md keeps the essentials, and from xl to 2xl the cards
+ * beside the table take the width of the goals.
+ */
+const WIDE = 'hidden lg:table-cell'
+const columnVisibility: Record<string, string> = { won: WIDE, drawn: WIDE, lost: WIDE, form: WIDE, goals: `${WIDE} xl:hidden 2xl:table-cell` }
+
+/** Allowed values of `?sort=`. */
+const SORTS = ['position', 'played', 'won', 'drawn', 'lost', 'goalDifference', 'points'].flatMap((id) => [`${id}.asc`, `${id}.desc`])
 
 function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones: Map<string, Zone>; live: LiveTable | null }) {
   const favorites = useFavorites()
   const { t } = useLocale()
-  const [sorting, setSorting] = useState<SortingState>([])
+  const [sort, setSort] = useUrlState('sort', SORTS, '')
+  const sorting = useMemo<SortingState>(() => {
+    const [id, direction] = sort.split('.')
+    return id ? [{ id, desc: direction === 'desc' }] : []
+  }, [sort])
+  const changeSorting = (update: Updater<SortingState>) => {
+    const [next] = typeof update === 'function' ? update(sorting) : update
+    setSort(next ? `${next.id}.${next.desc ? 'desc' : 'asc'}` : '')
+  }
 
   const columns = useMemo<ColumnDef<Standing>[]>(
     () => [
@@ -172,11 +204,15 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
             <Crest standing={row.original} size={24} />
             <span className="truncate">{row.original.team.name}</span>
             {live?.playing.has(row.original.team.id) ? <PlayingDot /> : null}
-            {favorites.isTeamFavorite(row.original.team.id) ? (
-              <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t('favoriteLegend')} />
-            ) : null}
           </Link>
         ),
+      },
+      {
+        id: 'follow',
+        header: () => <span className="sr-only">{t('favorites')}</span>,
+        enableSorting: false,
+        // Above the link that covers the whole row; early enough to stay in view when the table scrolls sideways.
+        cell: ({ row }) => <FollowStar standing={row.original} className="relative z-10" />,
       },
       { accessorKey: 'played', header: t('playedShort') },
       { accessorKey: 'won', header: t('winsShort') },
@@ -199,10 +235,10 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
         id: 'form',
         header: t('formShort'),
         enableSorting: false,
-        cell: ({ row }) => <FormDots form={row.original.form} />,
+        cell: ({ row }) => <FormDots form={row.original.form} className="xl:max-2xl:[&>*:nth-last-child(n+4)]:hidden" />,
       },
     ],
-    [favorites, live, t],
+    [live, t],
   )
 
   const table = useReactTable({
@@ -210,7 +246,7 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
     columns,
     getRowId: (row) => row.team.id,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: changeSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
@@ -233,7 +269,7 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
                     key={header.id}
                     scope="col"
                     aria-sort={canSort ? (sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none') : undefined}
-                    className={cn('h-10 px-1.5 text-xs first:pl-3 last:pr-3', wideOnly.has(header.column.id) && 'hidden lg:table-cell')}
+                    className={cn('h-10 px-1.5 text-xs first:pl-3 last:pr-3', columnVisibility[header.column.id])}
                   >
                     {canSort ? (
                       <button
@@ -242,7 +278,8 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
                         className="-mx-1 inline-flex min-h-8 items-center gap-1 rounded-xs px-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
-                        <SortIcon className={cn('h-3 w-3', !sorted && 'opacity-40')} aria-hidden />
+                        {/* The hint on unsorted columns costs width that the points need. */}
+                        <SortIcon className={cn('h-3 w-3', !sorted && 'hidden opacity-40 2xl:block')} aria-hidden />
                       </button>
                     ) : (
                       flexRender(header.column.columnDef.header, header.getContext())
@@ -270,14 +307,15 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
                     key={cell.id}
                     className={cn(
                       'px-1.5 py-2.5 tabular-nums first:pl-3 last:pr-3',
-                      wideOnly.has(cell.column.id) && 'hidden lg:table-cell',
+                      columnVisibility[cell.column.id],
                       cell.column.id === 'points' && 'font-bold',
-                      cell.column.id === 'team' && 'max-w-[14rem]',
+                      cell.column.id === 'team' && 'max-w-[12rem] xl:max-w-[11rem] 2xl:max-w-[14rem]',
+                      cell.column.id === 'follow' && 'w-11 px-0 py-0',
                       index === 0 && 'relative',
                     )}
                   >
                     {index === 0 && zone ? <span aria-hidden className={cn('absolute inset-y-1 left-0 w-[3px] rounded-full', zoneBar[zone])} /> : null}
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {renderCell(cell)}
                   </TableCell>
                 ))}
               </TableRow>
@@ -385,7 +423,7 @@ export function LeagueTable({ standings, live = null, view, onViewChange, mismat
               </p>
             ))}
             <p className="flex items-center gap-2">
-              <Star className="h-3.5 w-3.5 fill-warning text-warning" aria-hidden />
+              <Star className="h-3.5 w-3.5 fill-current text-warning-fg" aria-hidden />
               {t('favoriteLegend')}
             </p>
             <p className="flex items-center gap-2">

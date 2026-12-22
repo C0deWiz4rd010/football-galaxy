@@ -1,5 +1,7 @@
 import type { Match } from '@/services/types'
 
+import { localDayKey } from './matches'
+
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 
@@ -32,6 +34,16 @@ export function pollInterval(matches: Match[], now: number): number | false {
   // Also covers an overdue kick-off the feed has not marked as running yet.
   if (untilSoon <= 0) return 30 * SECOND
   return Math.max(30 * SECOND, Math.min(5 * MINUTE, untilSoon))
+}
+
+/**
+ * `pollInterval` for any day. Other days than today are polled only while a
+ * match is running (late games past midnight), so a kick-off the feed never
+ * marked as started does not poll forever.
+ */
+export function dayPollInterval(matches: Match[], day: string, now: number): number | false {
+  const isToday = day === localDayKey(new Date(now).toISOString())
+  return pollInterval(isToday ? matches : matches.filter((match) => match.status === 'LIVE'), now)
 }
 
 const TICKER_ORDER: Record<Match['status'], number> = { LIVE: 0, SCHEDULED: 1, FINISHED: 2, POSTPONED: 3 }

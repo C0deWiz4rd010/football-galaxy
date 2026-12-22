@@ -15,7 +15,8 @@ type Translate = (key: MessageKey, vars?: Record<string, string | number>) => st
 /** Top-level sections by their first path segment. */
 const SECTIONS: Record<string, { title: MessageKey; subtitle: MessageKey; description: MessageKey }> = {
   galaxy: { title: 'galaxyMap', subtitle: 'subtitleExplore', description: 'metaDescGalaxy' },
-  live: { title: 'liveScores', subtitle: 'liveScoresSubtitle', description: 'metaDescLive' },
+  '': { title: 'today', subtitle: 'subtitleToday', description: 'metaDescToday' },
+  favorites: { title: 'favorites', subtitle: 'subtitleFavorites', description: 'metaDescDefault' },
   'world-cup-2026': { title: 'worldCup2026', subtitle: 'worldCupSubtitle', description: 'metaDescWorldCup' },
   players: { title: 'playersExplorer', subtitle: 'subtitlePlayers', description: 'metaDescPlayers' },
   teams: { title: 'teamsExplorer', subtitle: 'subtitleTeams', description: 'metaDescTeams' },

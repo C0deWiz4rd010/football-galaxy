@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
@@ -27,7 +28,7 @@ const ScorersItem = memo(function ScorersItem({
     <button
       type="button"
       onClick={() => navigate(`/${item.player.leagueId}/player/${item.player.id}`)}
-      className="interactive-card surface-soft flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left hover:border-border/70 hover:bg-background/60"
+      className="interactive-card surface-soft flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-left hover:border-border/70 hover:bg-background/60"
     >
       <div className="relative h-11 w-11 shrink-0">
         <AssetImage
@@ -100,41 +101,46 @@ export function TopScorersCard({
       {items.length > 0 ? (
         <div className={compact ? 'divide-y divide-border/45' : 'space-y-2'}>
           {items.slice(0, compact ? 3 : 5).map((item, index) => (
-            compact ? (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(`/${item.player.leagueId}/player/${item.player.id}`)}
-                className="flex w-full items-center gap-2.5 py-2 text-left text-sm transition-colors hover:text-primary"
-              >
-                <span className="w-4 shrink-0 font-mono text-2xs text-muted-foreground">{index + 1}</span>
-                <AssetImage
-                  src={item.player.photo}
-                  fallbackSrc={[
-                    ...getPlayerPhotoSources(item.player),
-                    createPlayerAvatar(
-                      initialsFromName(item.player.name),
-                      item.team.primaryColor,
-                    ),
-                  ]}
-                  alt=""
-                  className="h-8 w-8 shrink-0 rounded-full object-cover"
-                  loading="lazy"
+            <div key={item.id} className="flex items-center gap-1">
+              {compact ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/${item.player.leagueId}/player/${item.player.id}`)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 py-2 text-left text-sm transition-colors hover:text-primary"
+                >
+                  <span className="w-4 shrink-0 font-mono text-2xs text-muted-foreground">{index + 1}</span>
+                  <AssetImage
+                    src={item.player.photo}
+                    fallbackSrc={[
+                      ...getPlayerPhotoSources(item.player),
+                      createPlayerAvatar(
+                        initialsFromName(item.player.name),
+                        item.team.primaryColor,
+                      ),
+                    ]}
+                    alt=""
+                    className="h-8 w-8 shrink-0 rounded-full object-cover"
+                    loading="lazy"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{item.player.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{item.team.shortName}</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-base font-bold leading-none">{type === 'goals' ? item.goals : item.assists}</span>
+                </button>
+              ) : (
+                <ScorersItem
+                  item={item}
+                  value={type === 'goals' ? item.goals : item.assists}
+                  label={type}
                 />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{item.player.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{item.team.shortName}</span>
-                </span>
-                <span className="shrink-0 font-mono text-base font-bold leading-none">{type === 'goals' ? item.goals : item.assists}</span>
-              </button>
-            ) : (
-              <ScorersItem
-                key={item.id}
-                item={item}
-                value={type === 'goals' ? item.goals : item.assists}
-                label={type}
+              )}
+              <FavoriteStar
+                kind="player"
+                entry={{ id: item.player.id, leagueId: item.player.leagueId, name: item.player.name, image: item.player.photo }}
+                className={compact ? '-mr-2' : undefined}
               />
-            )
+            </div>
           ))}
         </div>
       ) : (

@@ -2,7 +2,7 @@
  * The app's navigation in one place. Sidebar, mobile menu, tab bar and the
  * command palette all render from these lists, so a route is added once.
  */
-import { BarChart3, CalendarDays, Globe2, Grid3X3, LayoutDashboard, RadioTower, Settings, Shield, Trophy, Users } from 'lucide-react'
+import { BarChart3, CalendarDays, Globe2, Grid3X3, LayoutDashboard, Settings, Shield, Star, Trophy, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { MessageKey } from '@/i18n/de'
@@ -21,7 +21,8 @@ export interface NavItem {
 }
 
 export const exploreNav: NavItem[] = [
-  { to: '/live', labelKey: 'liveScores', icon: RadioTower, tone: 'live' },
+  { to: '/', labelKey: 'today', icon: CalendarDays, end: true },
+  { to: '/favorites', labelKey: 'favorites', icon: Star },
   { to: '/players', labelKey: 'playersExplorer', icon: Users },
   { to: '/teams', labelKey: 'teamsExplorer', icon: Shield },
   { to: '/galaxy', labelKey: 'galaxyMap', icon: Globe2 },

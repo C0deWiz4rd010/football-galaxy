@@ -30,7 +30,8 @@ import { prefetchRoute, routeModules } from './routeModules'
 const ComparePage = lazyWithReload(routeModules.compare)
 const CoachDetailPage = lazyWithReload(routeModules.coach)
 const LeagueDashboardPage = lazyWithReload(routeModules.league)
-const LiveScoresPage = lazyWithReload(routeModules.live)
+const FavoritesPage = lazyWithReload(routeModules.favorites)
+const TodayPage = lazyWithReload(routeModules.today)
 const PlayerDetailPage = lazyWithReload(routeModules.player)
 const PlayersExplorerPage = lazyWithReload(routeModules.players)
 const SettingsPage = lazyWithReload(routeModules.settings)
@@ -152,15 +153,20 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Navigate to="/premier-league" replace />,
+        element: <TodayPage />,
       },
       {
         path: 'compare',
         element: <ComparePage />,
       },
       {
+        // The former live page is now a filter of the start page.
         path: 'live',
-        element: <LiveScoresPage />,
+        element: <Navigate to="/?filter=live" replace />,
+      },
+      {
+        path: 'favorites',
+        element: <FavoritesPage />,
       },
       {
         path: 'settings',

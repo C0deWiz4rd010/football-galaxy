@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { ArrowRight, Award, Clock3, Heart, Shield, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, Award, Clock3, Shield, Sparkles, Star, Target } from 'lucide-react'
 
 import { CompareButton } from '@/components/player/CompareButton'
 import { PlayerHeader } from '@/components/player/PlayerHeader'
@@ -29,7 +29,7 @@ import type { Player } from '@/services/types'
 import { formLabelKey, getFormScore, traitKey } from '@/lib/player-ratings'
 import { useEntityTitle } from '@/app/documentMeta'
 
-function FavoriteHeartButton({ player }: { player: Player }) {
+function FollowButton({ player }: { player: Player }) {
   const { t } = useLocale()
   const favorites = useFavorites()
   const isFavorite = favorites.isPlayerFavorite(player.id)
@@ -37,16 +37,15 @@ function FavoriteHeartButton({ player }: { player: Player }) {
     <button
       type="button"
       onClick={() => favorites.togglePlayer({ id: player.id, leagueId: player.leagueId, name: player.name, image: player.photo })}
-      aria-pressed={isFavorite}
       aria-label={isFavorite ? t('unfollowPlayer') : t('followPlayer')}
       title={isFavorite ? t('unfollowPlayer') : t('followPlayer')}
       className={`group inline-flex h-11 w-11 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isFavorite
-          ? 'border-danger/40 bg-danger/10 text-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.35)]'
-          : 'border-border/60 bg-background/40 text-muted-foreground hover:text-rose-400 hover:border-danger/40'
+          ? 'border-warning/40 bg-warning/10 text-warning-fg'
+          : 'border-border/60 bg-background/40 text-muted-foreground hover:border-warning/40 hover:text-warning-fg'
       }`}
     >
-      <Heart className={`h-5 w-5 transition-transform group-active:scale-90 ${isFavorite ? 'fill-current' : ''}`} />
+      <Star className={`h-5 w-5 transition-transform group-active:scale-90 ${isFavorite ? 'fill-current' : ''}`} aria-hidden />
     </button>
   )
 }
@@ -125,7 +124,7 @@ export default function PlayerDetail() {
             backButton={<BackButton variant="icon" fallbackTo={`/${player.leagueId}`} />}
             action={
               <div className="flex items-center gap-2">
-                <FavoriteHeartButton player={player} />
+                <FollowButton player={player} />
                 <CompareButton playerId={player.id} leagueId={player.leagueId} />
               </div>
             }

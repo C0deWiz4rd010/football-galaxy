@@ -4,7 +4,10 @@ vi.mock('@/services/net/liveClient', () => ({ fetchLiveJson: vi.fn(), fetchedAtO
 
 import { fetchLiveJson } from '@/services/net/liveClient'
 
-import { espnDays, getDayScores } from './scores'
+import { isDayKey } from '@/lib/matches'
+
+import { espnDays, requestedDay } from './endpoints'
+import { getDayScores, getMonthScores } from './scores'
 
 const mockedFetch = vi.mocked(fetchLiveJson)
 afterEach(() => vi.clearAllMocks())
@@ -56,6 +59,27 @@ describe('getDayScores', () => {
     mockedFetch.mockRejectedValueOnce(new Error('offline'))
     await expect(getDayScores('bundesliga', '2026-12-24')).rejects.toThrow('offline')
   })
+})
+
+it('asks for a whole month in one request', async () => {
+  mockedFetch.mockResolvedValue({ events: [event('pre', { state: 'pre' }, '0')] })
+  expect((await getMonthScores('la-liga', '202612')).matches).toHaveLength(1)
+  expect(mockedFetch.mock.calls[0]![0]).toMatch(/esp\.1\/scoreboard\?dates=202612&limit=500$/)
+})
+
+it('takes the day from the address and falls back to today', () => {
+  const now = new Date(2026, 11, 22, 23, 59).getTime()
+  for (const date of ['2026-12-26', '2028-02-29', '2026-02-29', '2026-13-01', '26-12-2026', '']) {
+    expect(requestedDay(`?filter=live&date=${date}`, now), date).toBe(isDayKey(date) ? date : '2026-12-22')
+  }
+  expect(requestedDay('', now)).toBe('2026-12-22')
+})
+
+it('keeps the functions that go into index.html self-contained', () => {
+  for (const [fn, args] of [[espnDays, ['2026-12-26']], [requestedDay, ['?date=2026-12-26', 0]]] as const) {
+    const embedded = new Function(`return (${fn.toString()})`)() as (...values: unknown[]) => unknown
+    expect(embedded(...args)).toEqual((fn as (...values: never[]) => unknown)(...(args as unknown as never[])))
+  }
 })
 
 it('needs a single ESPN day for a European calendar day, also in summer', () => {

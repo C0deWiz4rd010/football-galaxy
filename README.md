@@ -15,7 +15,12 @@ retry action.
 - Team pages (squad, results, charts, stadium/coach metadata) and coach pages
 - Player pages (stats per appearance, percentiles, form score, portraits)
 - Players and teams explorer, command-palette search, player comparison
-- Live scores across all five leagues with a freshness badge ("Aktuell" / "Stand hh:mm" /
+- Today page (`/`): every match of the day across all five leagues with day picker, live filter,
+  scorers, goal highlight and the next match day on days without matches
+- Favorites (`/favorites`): follow clubs, players and matches with the star; next match, last
+  result, position and form per club
+- Filters, sorting, tabs and matchday live in the URL, so views can be shared
+- Live scores with a freshness badge ("Aktuell" / "Stand hh:mm" /
   stored copy when the provider is unreachable)
 - World Cup 2026 archive: overview, matches, groups, bracket (incl. extra time / penalties),
   teams and match details
@@ -122,7 +127,7 @@ src/
   assets/       flags, league logos
   components/   layout, league, team, player, charts, settings, shared, ui
   contexts/     data source, favourites, locale, palette
-  features/     galaxy-map, live, world-cup
+  features/     galaxy-map, world-cup
   hooks/        hooks incl. queries/ (TanStack Query hooks)
   i18n/         de.ts (source of truth), en.ts, catalog test
   lib/          leagues, season, table zones, percentiles, ratings, data invariants, …
