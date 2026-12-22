@@ -340,6 +340,14 @@ generated avatar / empty-state.
   the shared `DataSourceBadge` (live / official) plus the "updated at" time.
 - All pages standardise loading / empty / error.
 
+### 9.12 Data age (all league pages)
+
+- One element: `components/shared/Freshness.tsx` (badge, age, source, refresh).
+  Never build another "updated" label. The age counts from the provider
+  (`fetchedAt` / `lastUpdated`), not from the browser request.
+- Running matches show the `live` colour; moved table rows glide via `useFlip`
+  and carry an arrow with a number, never colour alone.
+
 ---
 
 ## 10. Definition of done (per surface)

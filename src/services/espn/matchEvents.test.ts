@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Team } from '@/services/types'
 import payload from '@/test/payloads/espn/scoreboard-events.json'
 
-import { mapEvent } from './league'
+import { mapEvent } from './mapMatch'
 import { eventSchema } from './schemas'
 
 /** Real ESPN events (December 2026, May 2026). */

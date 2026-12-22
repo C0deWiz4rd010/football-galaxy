@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { AlertCircle, RadioTower, RefreshCw } from 'lucide-react'
+import { AlertCircle, RadioTower } from 'lucide-react'
 
 import { PageWrapper } from '@/components/layout/PageWrapper'
-import { DataSourceBadge } from '@/components/shared/DataSourceBadge'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Freshness } from '@/components/shared/Freshness'
 import { PageSection } from '@/components/shared/PageSection'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/contexts/LocaleContext'
@@ -12,14 +12,16 @@ import {
   LiveMatchCardSkeleton,
   LiveMatchGrid,
 } from '@/features/live/LiveTicker'
-import { useLiveScores } from '@/hooks/queries/liveScores'
+import { useLatestBoard, useTodayBoard } from '@/hooks/queries/scores'
 import { useScoreAnnouncements } from '@/hooks/useScoreAnnouncements'
-import { leagues } from '@/lib/leagues'
-import { cn, formatRelativeTime } from '@/lib/utils'
-import { hasLiveMatch, type LiveMatch } from '@/services/espn/liveScores'
-import type { LeagueId } from '@/services/types'
+import { getLeague, leagues } from '@/lib/leagues'
+import { sortForTicker } from '@/lib/liveScores'
+import { cn } from '@/lib/utils'
+import type { LeagueId, Match } from '@/services/types'
 
 type LeagueFilter = LeagueId | 'all'
+
+const ALL_LEAGUES = leagues.map((league) => league.id)
 
 function FilterChip({
   active,
@@ -54,24 +56,25 @@ function FilterChip({
 export default function LiveScoresPage() {
   const { t } = useLocale()
   const [filter, setFilter] = useState<LeagueFilter>('all')
-  const { data, isPending, isFetching, error, dataUpdatedAt, refetch } = useLiveScores(
-    filter === 'all' ? undefined : filter,
-  )
-  const fetchedAt = dataUpdatedAt || null
-  const isLoading = isPending
+  const visible = useMemo(() => (filter === 'all' ? ALL_LEAGUES : [filter]), [filter])
+  const today = useTodayBoard(visible)
+  const noneToday = !today.isPending && today.matches.length === 0
+  const latest = useLatestBoard(visible, noneToday)
+  const board = noneToday ? latest : today
 
-  const matches: LiveMatch[] = useMemo(() => data ?? [], [data])
-  const liveCount = useMemo(
-    () => matches.filter((match) => match.state === 'live').length,
-    [matches],
-  )
-  const anyLive = hasLiveMatch(matches)
+  const matches = useMemo(() => sortForTicker(board.matches), [board.matches])
+  const liveCount = matches.filter((match) => match.status === 'LIVE').length
+  const failed = [...new Set([...today.failed, ...(noneToday ? latest.failed : [])])]
+  const refresh = () => {
+    today.refetch()
+    if (noneToday) latest.refetch()
+  }
   const describeScore = useCallback(
-    (match: LiveMatch) =>
-      t('scoreUpdate', { home: match.home.shortName, away: match.away.shortName, homeScore: match.home.score ?? 0, awayScore: match.away.score ?? 0 }),
+    (match: Match) =>
+      t('scoreUpdate', { home: match.homeTeam.name, away: match.awayTeam.name, homeScore: match.homeScore ?? 0, awayScore: match.awayScore ?? 0 }),
     [t],
   )
-  const announcement = useScoreAnnouncements(matches, describeScore)
+  const announcement = useScoreAnnouncements(today.matches, describeScore)
 
   return (
     <PageWrapper>
@@ -80,85 +83,68 @@ export default function LiveScoresPage() {
       </p>
       <div className="space-y-4">
         <section className="stat-card app-grid-lines overflow-hidden rounded-xl p-4 shadow-fg-2 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-lg bg-live/12 text-live">
-                <RadioTower className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DataSourceBadge
-                    freshness={anyLive ? 'live' : 'official'}
-                    label={anyLive ? `${liveCount} live` : 'ESPN'}
-                  />
-                  {fetchedAt ? (
-                    <span className="text-xs text-muted-foreground">
-                      {t('updated')} {formatRelativeTime(fetchedAt)}
-                    </span>
-                  ) : null}
-                </div>
-                <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                  {t('liveScores')}
-                </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('liveScoresSubtitle')}
-                </p>
-              </div>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-live/12 text-live">
+              <RadioTower className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold tracking-tight">{t('liveScores')}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{t('liveScoresSubtitle')}</p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void refetch()}
-              className="gap-1.5"
-            >
-              <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
-              {t('refresh')}
-            </Button>
           </div>
+          <Freshness
+            fetchedAt={board.fetchedAt}
+            servedStale={board.servedStale}
+            liveLabel={liveCount ? t('liveCount', { count: liveCount }) : undefined}
+            source="ESPN"
+            isFetching={board.isFetching}
+            onRefresh={refresh}
+            className="mt-3"
+          />
 
-          <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')}>
               {t('allLeagues')}
             </FilterChip>
             {leagues.map((league) => (
-              <FilterChip
-                key={league.id}
-                active={filter === league.id}
-                color={league.color}
-                onClick={() => setFilter(league.id)}
-              >
+              <FilterChip key={league.id} active={filter === league.id} color={league.color} onClick={() => setFilter(league.id)}>
                 {league.abbreviation}
               </FilterChip>
             ))}
           </div>
         </section>
 
+        {failed.length ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm text-warning-fg">
+            <AlertCircle className="size-4 shrink-0" aria-hidden />
+            <p className="flex-1">{t('someLeaguesUnavailable', { leagues: failed.map((id) => getLeague(id).name).join(', ') })}</p>
+            <Button variant="outline" size="sm" onClick={refresh}>
+              {t('retry')}
+            </Button>
+          </div>
+        ) : null}
+
         <PageSection>
-          {isLoading && matches.length === 0 ? (
+          {matches.length ? (
+            <>
+              {noneToday ? (
+                <div className="mb-3">
+                  <p className="text-sm text-muted-foreground">{t('liveScoresEmpty')}</p>
+                  <h2 className="text-lg font-semibold tracking-tight">{t('latestMatchday')}</h2>
+                </div>
+              ) : null}
+              <LiveMatchGrid matches={matches} showDate={noneToday} />
+            </>
+          ) : board.isPending ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, index) => (
                 <LiveMatchCardSkeleton key={index} />
               ))}
             </div>
-          ) : error && matches.length === 0 ? (
-            <div className="stat-card flex items-start gap-3 rounded-lg p-fg-6 shadow-fg-2">
-              <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
-              <div className="flex-1 space-y-fg-2">
-                <h2 className="text-base font-semibold tracking-tight">
-                  {t('liveScoresError')}
-                </h2>
-                <p className="text-sm text-muted-foreground">{error.message}</p>
-              </div>
-              <Button onClick={() => void refetch()}>{t('retry')}</Button>
-            </div>
-          ) : matches.length === 0 ? (
-            <EmptyState
-              icon={RadioTower}
-              title={t('liveScoresEmpty')}
-              description={t('liveScoresEmptyHint')}
-            />
+          ) : failed.length === visible.length ? (
+            <EmptyState icon={AlertCircle} title={t('liveScoresError')} description={t('loadFailedDescription')} />
           ) : (
-            <LiveMatchGrid matches={matches} />
+            <EmptyState icon={RadioTower} title={t('liveScoresEmpty')} description={t('liveScoresEmptyHint')} />
           )}
         </PageSection>
       </div>

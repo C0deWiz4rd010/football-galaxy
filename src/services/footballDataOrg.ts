@@ -18,7 +18,7 @@ import { z } from 'zod'
 import { leagues } from '@/lib/leagues'
 import type { MatchdayIndex } from '@/lib/matchdays'
 import { createPlayerAvatar, createTeamCrest, initialsFromName, normalizeImageSrc } from '@/lib/visualAssets'
-import { fetchLiveJson } from '@/services/net/liveClient'
+import { fetchedAtOf, fetchLiveJson } from '@/services/net/liveClient'
 
 import type {
   Assist,
@@ -204,12 +204,17 @@ function mapStandingForm(form: string | null | undefined) {
 // Public API
 // ---------------------------------------------------------------------------
 
+function standingsUrl(params: FootballQueryParams): string {
+  const season = normalizeSeason(params.season)
+  return `${apiBase}/competitions/${leagueConfig(leagueOrDefault(params.leagueId)).apiCode}/standings${season ? `?season=${season}` : ''}`
+}
+
+/** When the table last returned by `getStandings` left the provider (epoch ms). */
+export const standingsFetchedAt = (params: FootballQueryParams = {}): number => fetchedAtOf(standingsUrl(params))
+
 export async function getStandings(params: FootballQueryParams = {}): Promise<Standing[]> {
   const leagueId = leagueOrDefault(params.leagueId)
-  const league = leagueConfig(leagueId)
-  const season = normalizeSeason(params.season)
-  const url = `${apiBase}/competitions/${league.apiCode}/standings${season ? `?season=${season}` : ''}`
-  const data = await getJson(url, fdStandingsSchema)
+  const data = await getJson(standingsUrl(params), fdStandingsSchema)
   const totalTable = data.standings.find((entry) => entry.type === 'TOTAL' || !entry.type) ?? data.standings[0]
   if (!totalTable?.table?.length) {
     throw new Error('football-data.org returned no standings')

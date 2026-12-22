@@ -29,7 +29,8 @@ export function createQueryClient() {
         // request; one extra attempt covers composite loaders. A missing
         // entity is final.
         retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 1,
-        refetchOnWindowFocus: false,
+        // Coming back to the tab (or online, the default) refreshes what is past its staleTime.
+        refetchOnWindowFocus: true,
       },
     },
   })

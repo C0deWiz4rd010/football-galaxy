@@ -19,7 +19,8 @@ import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { ResultsTimeline } from '@/components/team/ResultsTimeline'
 import { Badge } from '@/components/ui/badge'
 import { useLocale } from '@/contexts/LocaleContext'
-import { useLeagueSummary, usePlayer, useTeam, useTeamMatches } from '@/hooks/queries/football'
+import { Freshness } from '@/components/shared/Freshness'
+import { useLeagueSummary, usePlayer, useRefreshLeagues, useTeam, useTeamMatches } from '@/hooks/queries/football'
 import { isNotFoundError } from '@/services/errors'
 import { useFavorites } from '@/hooks/useFavorites'
 import { isLeagueId } from '@/lib/leagues'
@@ -56,9 +57,10 @@ export default function PlayerDetail() {
   const leagueId = isLeagueId(params.leagueId) ? params.leagueId : undefined
   const playerId = params.playerId
   const enabled = Boolean(leagueId && playerId)
-  const { data: player, isPending, error, refetch } = usePlayer(leagueId, playerId)
+  const { data: player, isPending, isFetching, error, refetch } = usePlayer(leagueId, playerId)
   useEntityTitle(player?.name)
   const notFound = isNotFoundError(error)
+  const refresh = useRefreshLeagues(useMemo(() => (leagueId ? [leagueId] : []), [leagueId]))
   const { data: leagueSummary } = useLeagueSummary(leagueId)
   const leaderPool = useMemo(() => leagueSummary?.playerPool.map((entry) => entry.player) ?? [], [leagueSummary])
   const { data: matches } = useTeamMatches(leagueId, player?.teamId)
@@ -128,6 +130,7 @@ export default function PlayerDetail() {
               </div>
             }
           />
+          <Freshness fetchedAt={player.fetchedAt} source="ESPN" isFetching={isFetching} onRefresh={refresh} className="mt-3" />
         </StaggerGridItem>
 
         <StaggerGridItem className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">

@@ -1,6 +1,6 @@
 # 21 – Matchday-Upgrade: richtige Daten, live, interaktiv
 
-Status: aktiv, Phase 1 umgesetzt (Abnahme offen) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
+Status: aktiv, Phase 1 abgeschlossen, Phase 2 umgesetzt (Abnahme offen) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
 
 ## Context
 
@@ -217,7 +217,7 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 
 ## Fortschritt
 
-### Phase 1 – Richtige Daten (22.12.2026): umgesetzt, Abnahme offen
+### Phase 1 – Richtige Daten (22.12.2026): abgeschlossen
 
 - **A** Plan angelegt. Echte, gekürzte ESPN-Payloads liegen in `src/test/payloads/espn/`. Ein verlegtes Spiel gab es in keiner der beiden Saisons, dafür ein abgebrochenes (Nantes – Toulouse).
 - **B** `timeValid` → „offen“ statt Uhrzeit; „(ET)“/„(E)“ an Torschützen; Team-Ergebnisse getrennt in nächste Spiele, Ergebnisse, verlegt/abgesagt/abgebrochen; Gruppierung nach lokalem Tag; fehlende Tabellenspalten sind ein Fehler; Restenglisch in Tabelle, Legende und Statistik übersetzt.
@@ -239,3 +239,24 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Stichprobe gegen die offiziellen Ligaseiten: noch nicht gemacht.
 - Zwischen 768 und etwa 1100 px muss man die Tabelle für die Form-Spalte seitlich scrollen (bestand schon vorher) → Phase 5, Schritt Q.
 - PHP-Proxy: unverändert in dieser Phase, lokal nicht testbar.
+
+### Phase 2 – Aktualität (22.12.2026): umgesetzt, Abnahme offen
+
+- **F** Beide Proxys senden `x-proxy-fetched-at`, das Datenalter zählt ab dem Abruf beim Anbieter. Ein gemeinsames Element `components/shared/Freshness.tsx` (Alter, Quelle, Aktualisieren) auf Liga, Live, Team, Spieler und beiden Explorern.
+- **G** `LiveMatch` entfällt. Ein Mapper (`services/espn/mapMatch.ts`) und eine Tagesabfrage je Liga (`services/espn/scores.ts`); `mergeScores` legt die Stände von heute über den Spielplan. Eigene Proxy-Regel: Tagesabfrage 10 Sek., Monatsabfrage weiter 10 Min.
+- **H** Intervalle wie geplant (`lib/liveScores.ts`). Fehlt ein Ergebnis in der Tabelle, wird sie an den Caches vorbei sofort und dann jede Minute neu geladen, höchstens 20-mal. Neuladen bei Rückkehr zum Tab oder ins Netz, Offline-Hinweis, ausgefallene Ligen werden genannt.
+- **I** `lib/liveTable.ts`: Umschalter „Live“/„Offiziell“, Pfeile, gleitende Zeilen.
+
+**Abweichungen vom Plan:**
+- Die Live-Tabelle wird vollständig aus den Ergebnissen berechnet statt auf die offizielle aufaddiert. So zählt jedes Spiel genau einmal, egal ob ESPN laufende Spiele schon einrechnet. Erklären die Ergebnisse die offizielle Tabelle nicht, erscheint nur die offizielle.
+- Nach dem Abpfiff bleibt die Live-Tabelle, bis die offizielle nachgezogen hat.
+- Proxy-Cache für ESPN-Tabellen 60 statt 300 Sek., für Bestenlisten 300 statt 900 Sek.; sonst käme das Neuladen nach dem Abpfiff aus dem Cache.
+- Ohne Spiele zeigt die Live-Seite „Zuletzt gespielt“ mit Datum (bis zur Heute-Seite in Phase 3).
+
+**Geprüft:**
+- Lint, Typprüfung, 137 Tests, Proxy-Vertragstest (auch mit echtem Abruf), Build; `verify:data` in allen fünf Ligen ohne Abweichung.
+- Browser mit einem **simulierten** laufenden Bundesliga-Spiel (veränderte Antworten nur in der Seite): Stand gleich auf Liga- und Live-Seite, Abfrage alle 15 Sek., Zeilen gleiten, Tabelle lädt nach dem Abpfiff neu. Dazu Offline-Hinweis und eine blockierte Liga.
+
+**Offen:**
+- Echte Live-Spiele: ab 26.12.2026 prüfen (Verzögerung, Halbzeit-Anzeige, ob ESPN laufende Spiele in die Tabelle einrechnet).
+- PHP-Proxy: Kopfzeile ergänzt, lokal nicht testbar; der Vertragstest läuft im CI.

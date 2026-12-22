@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { leagues } from '@/lib/leagues'
 import { parseSeasonStartYear, seasonStartYear as currentSeasonStartYear } from '@/lib/season'
 import { createTeamCrest, normalizeImageSrc } from '@/lib/visualAssets'
-import { fetchLiveJson } from '@/services/net/liveClient'
+import { fetchedAtOf, fetchLiveJson } from '@/services/net/liveClient'
 
 import type { FootballQueryParams, LeagueId, Standing, Team } from '../types'
 
@@ -109,6 +109,11 @@ function mapStanding(entry: TableEntry, index: number): Standing {
 // Public API
 // ---------------------------------------------------------------------------
 
+const tableUrl = (params: FootballQueryParams) => `${API_BASE}/getbltable/${BUNDESLIGA_SHORTCUT}/${seasonStartYear(params.season)}`
+
+/** When the table last returned by `getStandings` left the provider (epoch ms). */
+export const standingsFetchedAt = (params: FootballQueryParams = {}): number => fetchedAtOf(tableUrl(params))
+
 /**
  * Fetch the current Bundesliga table from OpenLigaDB. Throws for any other
  * league so the cascade in `footballData.ts` skips this source cleanly.
@@ -121,9 +126,7 @@ export async function getStandings(
     throw new Error('OpenLigaDB only provides Bundesliga data')
   }
 
-  const year = seasonStartYear(params.season)
-  const url = `${API_BASE}/getbltable/${BUNDESLIGA_SHORTCUT}/${year}`
-  const raw = await fetchLiveJson<unknown>(url)
+  const raw = await fetchLiveJson<unknown>(tableUrl(params))
   const table = tableSchema.parse(raw)
 
   if (table.length === 0) {

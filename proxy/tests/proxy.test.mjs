@@ -34,7 +34,15 @@ describe('live-data proxy contract', () => {
     const allowed = await call('?health=1', { headers: { origin: ORIGIN } })
     assert.equal(allowed.status, 200)
     assert.equal(allowed.headers.get('access-control-allow-origin'), ORIGIN)
-    assert.match(allowed.headers.get('access-control-expose-headers') ?? '', /x-proxy-cache/)
+    assert.match(allowed.headers.get('access-control-expose-headers') ?? '', /x-proxy-cache.*x-proxy-fetched-at/)
+  })
+
+  it('caches the live day for seconds and whole months for minutes', () => {
+    const ttl = (path) => rules.ttl.find((rule) => rule.host === 'site.api.espn.com' && new RegExp(rule.path).test(path))?.seconds
+    const base = '/apis/site/v2/sports/soccer/eng.1/scoreboard'
+    assert.equal(ttl(`${base}?dates=20261226`), 10)
+    assert.equal(ttl(`${base}?dates=202612&limit=500`), 600)
+    assert.equal(ttl(base), 30)
   })
 
   it('validates the target', async () => {
@@ -59,10 +67,13 @@ describe('live-data proxy contract', () => {
     const first = await call(url)
     assert.equal(first.status, 200)
     assert.ok(['miss', 'hit'].includes(first.headers.get('x-proxy-cache') ?? ''))
+    const fetchedAt = Number(first.headers.get('x-proxy-fetched-at'))
+    assert.ok(Math.abs(Date.now() - fetchedAt) < 86_400_000 && fetchedAt % 1 === 0, 'fetch time in milliseconds')
     await first.arrayBuffer()
     const second = await call(url)
     assert.equal(second.status, 200)
     assert.equal(second.headers.get('x-proxy-cache'), 'hit')
+    assert.ok(Math.abs(Number(second.headers.get('x-proxy-fetched-at')) - fetchedAt) <= 1000, 'a hit keeps the original fetch time')
     assert.match(second.headers.get('cache-control') ?? '', /max-age=\d+/)
     assert.match(second.headers.get('content-encoding') ?? '', /^(br|gzip)$/)
   })

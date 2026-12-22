@@ -12,6 +12,7 @@ import {
 
 import { Header } from '@/components/layout/Header'
 import { MobileTabBar } from '@/components/layout/MobileTabBar'
+import { OfflineBanner } from '@/components/layout/OfflineBanner'
 import { ProxyHealthBanner } from '@/components/layout/ProxyHealthBanner'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
@@ -120,6 +121,7 @@ function AppLayout() {
         onHandbook={() => handbook.setOpen(true)}
       />
       <main ref={mainRef} id="main" tabIndex={-1} className="outline-none mx-auto max-w-shell px-4 pb-[calc(var(--fg-tabbar-clearance)+1rem)] pt-5 md:ml-shell md:px-6 md:pb-12 lg:px-8">
+        <OfflineBanner />
         <ErrorBoundary key={location.pathname} title={t('routeErrorTitle')}>
           <Suspense fallback={<LoadingGrid />}>
             {/* Keyed so each route fades in; no exit animation holding navigation back. */}

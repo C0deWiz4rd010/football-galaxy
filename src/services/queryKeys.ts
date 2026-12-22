@@ -10,7 +10,6 @@ export const queryKeys = {
     all: ['football'] as const,
     league: (leagueId: LeagueId | undefined, season: string) => ['football', leagueId, season] as const,
     summary: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'summary'] as const,
-    standings: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'standings'] as const,
     matches: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'matches'] as const,
     matchdays: (leagueId: LeagueId | undefined, season: string) => [...queryKeys.football.league(leagueId, season), 'matchdays'] as const,
     team: (leagueId: LeagueId | undefined, season: string, teamId: string | undefined) =>
@@ -20,7 +19,8 @@ export const queryKeys = {
     player: (leagueId: LeagueId | undefined, season: string, playerId: string | undefined) =>
       [...queryKeys.football.league(leagueId, season), 'player', playerId] as const,
   },
-  liveScores: (leagueId: LeagueId | 'all') => ['live-scores', leagueId] as const,
+  /** `day` is a local calendar day (`YYYY-MM-DD`) or 'latest'. */
+  scores: (leagueId: LeagueId | undefined, day: string) => ['scores', leagueId, day] as const,
   worldCup: (name: WorldCupQueryName, params: WorldCupQueryParams = {}) => ['world-cup-2026', name, params] as const,
   search: (query: string) => ['search', query] as const,
   proxyHealth: (url: string | null) => ['proxy-health', url] as const,

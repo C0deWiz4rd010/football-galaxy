@@ -1,23 +1,25 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import type { LiveMatch } from '@/services/espn/liveScores'
+import type { Match } from '@/services/types'
+import { makeTeam } from '@/test/fixtures'
 
 import { useScoreAnnouncements } from './useScoreAnnouncements'
 
-const team = (name: string, score: number | null) => ({ id: name, name, shortName: name, abbreviation: name, score })
-const match = (homeScore: number, state: LiveMatch['state'] = 'live'): LiveMatch => ({
+const match = (homeScore: number): Match => ({
   id: 'm1',
   leagueId: 'premier-league',
-  leagueLabel: 'PL',
-  state,
-  statusLabel: "60'",
-  kickoff: null,
-  home: team('ARS', homeScore),
-  away: team('CHE', 0),
+  season: '2026-27',
+  matchday: 0,
+  utcDate: '2026-12-26T15:00Z',
+  status: 'LIVE',
+  homeTeam: { ...makeTeam(0), name: 'ARS' },
+  awayTeam: { ...makeTeam(1), name: 'CHE' },
+  homeScore,
+  awayScore: 0,
   events: [],
 })
-const describeMatch = (m: LiveMatch) => `${m.home.name} ${m.home.score}:${m.away.score} ${m.away.name}`
+const describeMatch = (m: Match) => `${m.homeTeam.name} ${m.homeScore}:${m.awayScore} ${m.awayTeam.name}`
 
 describe('useScoreAnnouncements', () => {
   it('stays quiet on the first data and announces only score changes', () => {

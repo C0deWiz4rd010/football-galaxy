@@ -9,11 +9,15 @@ import TeamDetail from './TeamDetail'
 vi.mock('@/services/footballData', () => ({
   getTeam: vi.fn(),
   getSquad: vi.fn(async () => ({ teamId: '1', players: [] })),
-  getStandings: vi.fn(async () => []),
+  getLeagueSummary: vi.fn(async () => ({ standings: [] })),
+  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
+  forgetLeague: vi.fn(),
   getMatches: vi.fn(async () => []),
   formFromMatches: () => [],
   withRecentForm: (standings: unknown) => standings,
 }))
+
+vi.mock('@/services/espn/scores', () => ({ getDayScores: vi.fn(async () => ({ matches: [], fetchedAt: Date.now(), servedStale: false })), getLatestScores: vi.fn() }))
 
 const football = await import('@/services/footballData')
 const getTeam = vi.mocked(football.getTeam)

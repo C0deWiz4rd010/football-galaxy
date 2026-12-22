@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { __resetLiveClientState, fetchLiveJson, wasServedStale } from './liveClient'
+import { __resetLiveClientState, fetchedAtOf, fetchLiveJson, wasServedStale } from './liveClient'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return {
@@ -43,6 +43,13 @@ describe('fetchLiveJson', () => {
     expect(a).toEqual({ ok: true })
     expect(b).toEqual({ ok: true })
     expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('dates the data from the provider fetch the proxy reports, not from this request', async () => {
+    const url = 'https://example.com/dated'
+    const response = { ...jsonResponse({}), headers: new Headers({ 'x-proxy-cache': 'hit', 'x-proxy-fetched-at': '1700000000000' }) } as Response
+    await fetchLiveJson(url, { fetchImpl: vi.fn(async () => response) })
+    expect(fetchedAtOf(url)).toBe(1700000000000)
   })
 
   it('retries a 429 whose limit resets within seconds', async () => {

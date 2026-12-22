@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 
 import {
   flexRender,
@@ -17,9 +17,11 @@ import { FormDots } from '@/components/shared/FormDots'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
+import { useFlip } from '@/hooks/useFlip'
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery'
 import { getCrestSources } from '@/lib/assetSources'
 import type { MessageKey } from '@/i18n/de'
+import type { LiveTable } from '@/lib/liveTable'
 import { tableZones, type Zone, zonesIn } from '@/lib/tableZones'
 import { cn } from '@/lib/utils'
 import { createTeamCrest } from '@/lib/visualAssets'
@@ -74,11 +76,31 @@ function Points({ standing }: { standing: Standing }) {
   )
 }
 
+/** Places gained or lost against the official table. */
+function Movement({ places }: { places: number | undefined }) {
+  const { t } = useLocale()
+  if (!places) return null
+  const count = Math.abs(places)
+  const Icon = places > 0 ? ArrowUp : ArrowDown
+  return (
+    <span className={cn('inline-flex items-center text-2xs font-semibold tabular-nums', places > 0 ? 'text-success-fg' : 'text-danger-fg')}>
+      <Icon className="size-3" aria-hidden />
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{t(places > 0 ? 'placesGained' : 'placesLost', { count })}</span>
+    </span>
+  )
+}
+
+function PlayingDot() {
+  const { t } = useLocale()
+  return <span role="img" aria-label={t('playingNow')} title={t('playingNow')} className="size-2 shrink-0 animate-pulse rounded-full bg-live motion-reduce:animate-none" />
+}
+
 /** Phone row: one tappable link per club, zone bar, points prominent. */
-const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standing: Standing; zone?: Zone; favorite: boolean }) {
+const MobileRow = memo(function MobileRow({ standing, zone, favorite, movement, playing }: { standing: Standing; zone?: Zone; favorite: boolean; movement?: number; playing?: boolean }) {
   const { t } = useLocale()
   return (
-    <li>
+    <li data-flip={standing.team.id}>
       <Link
         to={teamHref(standing)}
         className={cn(
@@ -87,11 +109,15 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standi
         )}
       >
         {zone ? <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-full', zoneBar[zone])} /> : null}
-        <span className="w-5 shrink-0 text-center font-mono text-sm tabular-nums text-muted-foreground">{standing.position}</span>
+        <span className="flex w-5 shrink-0 flex-col items-center font-mono text-sm tabular-nums text-muted-foreground">
+          {standing.position}
+          <Movement places={movement} />
+        </span>
         <Crest standing={standing} size={28} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold">{standing.team.name}</span>
+            {playing ? <PlayingDot /> : null}
             {favorite ? <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t('favoriteLegend')} /> : null}
           </span>
           <span className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
@@ -116,14 +142,23 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite }: { standi
 /** Columns that only fit from `lg` up; md keeps the essentials. */
 const wideOnly = new Set(['won', 'drawn', 'lost', 'goals'])
 
-function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<string, Zone> }) {
+function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones: Map<string, Zone>; live: LiveTable | null }) {
   const favorites = useFavorites()
   const { t } = useLocale()
   const [sorting, setSorting] = useState<SortingState>([])
 
   const columns = useMemo<ColumnDef<Standing>[]>(
     () => [
-      { accessorKey: 'position', header: t('posShort') },
+      {
+        accessorKey: 'position',
+        header: t('posShort'),
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1">
+            {row.original.position}
+            <Movement places={live?.movement.get(row.original.team.id)} />
+          </span>
+        ),
+      },
       {
         id: 'team',
         accessorFn: (row) => row.team.name,
@@ -136,6 +171,7 @@ function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<
           >
             <Crest standing={row.original} size={24} />
             <span className="truncate">{row.original.team.name}</span>
+            {live?.playing.has(row.original.team.id) ? <PlayingDot /> : null}
             {favorites.isTeamFavorite(row.original.team.id) ? (
               <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t('favoriteLegend')} />
             ) : null}
@@ -166,17 +202,20 @@ function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<
         cell: ({ row }) => <FormDots form={row.original.form} />,
       },
     ],
-    [favorites, t],
+    [favorites, live, t],
   )
 
   const table = useReactTable({
     data: standings,
     columns,
+    getRowId: (row) => row.team.id,
     state: { sorting },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
+  const bodyRef = useRef<HTMLTableSectionElement>(null)
+  useFlip(bodyRef, table.getRowModel().rows.map((row) => row.id).join())
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border/50">
@@ -214,12 +253,13 @@ function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody>
+        <TableBody ref={bodyRef}>
           {table.getRowModel().rows.map((row) => {
             const zone = zones.get(row.original.team.id)
             return (
               <TableRow
                 key={row.id}
+                data-flip={row.id}
                 className={cn(
                   'relative border-b border-border/50 transition-colors focus-within:bg-foreground/5 hover:bg-foreground/5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring',
                   favorites.isTeamFavorite(row.original.team.id) && 'bg-warning/5',
@@ -254,7 +294,22 @@ function DesktopTable({ standings, zones }: { standings: Standing[]; zones: Map<
  * links; phones get a compact list. Only the variant for the current viewport
  * is mounted.
  */
-export function LeagueTable({ standings, mismatches = [] }: { standings: Standing[]; mismatches?: Standing[] }) {
+export type TableView = 'live' | 'official'
+
+interface LeagueTableProps {
+  /** The rows to show, already matching `view`. */
+  standings: Standing[]
+  /** Set while the live table is shown. */
+  live?: LiveTable | null
+  /** Present when there is a live table to switch to. */
+  view?: TableView
+  onViewChange?: (view: TableView) => void
+  mismatches?: Standing[]
+}
+
+export function LeagueTable({ standings, live = null, view, onViewChange, mismatches = [] }: LeagueTableProps) {
+  const listRef = useRef<HTMLOListElement>(null)
+  useFlip(listRef, standings.map((row) => row.team.id).join())
   const favorites = useFavorites()
   const { t } = useLocale()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
@@ -270,8 +325,29 @@ export function LeagueTable({ standings, mismatches = [] }: { standings: Standin
             {t('fullStandings')}
           </h2>
         </div>
-        <span className="hidden max-w-xs text-xs text-muted-foreground xl:block">{t('standingsTableHint')}</span>
+        {view ? (
+          <div role="group" aria-label={t('tableView')} className="inline-flex self-start rounded-full border border-border/60 p-1 xl:self-auto">
+            {(['live', 'official'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={view === option}
+                onClick={() => onViewChange?.(option)}
+                className={cn(
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  view === option ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {option === 'live' ? <span aria-hidden className="size-2 rounded-full bg-live" /> : null}
+                {t(option === 'live' ? 'tableLive' : 'tableOfficial')}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="hidden max-w-xs text-xs text-muted-foreground xl:block">{t('standingsTableHint')}</span>
+        )}
       </div>
+      {live ? <p className="mb-3 text-xs text-muted-foreground">{t('tableLiveHint')}</p> : null}
       {mismatches.length ? (
         <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-fg">
           {t('tableSyncing', { clubs: mismatches.slice(0, 4).map((row) => row.team.name).join(', ') + (mismatches.length > 4 ? ' …' : '') })}
@@ -282,15 +358,17 @@ export function LeagueTable({ standings, mismatches = [] }: { standings: Standin
       ) : (
         <>
           {isDesktop ? (
-            <DesktopTable standings={standings} zones={zones} />
+            <DesktopTable standings={standings} zones={zones} live={live} />
           ) : (
-            <ol className="-mx-1 divide-y divide-border/50" aria-label={t('fullStandings')}>
+            <ol ref={listRef} className="-mx-1 divide-y divide-border/50" aria-label={t('fullStandings')}>
               {standings.map((standing) => (
                 <MobileRow
                   key={standing.id}
                   standing={standing}
                   zone={zones.get(standing.team.id)}
                   favorite={favorites.isTeamFavorite(standing.team.id)}
+                  movement={live?.movement.get(standing.team.id)}
+                  playing={live?.playing.has(standing.team.id)}
                 />
               ))}
             </ol>

@@ -10,11 +10,12 @@ import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { Badge } from '@/components/ui/badge'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getCrestSources } from '@/lib/assetSources'
-import { leagues } from '@/lib/leagues'
+import { getLeague, leagues } from '@/lib/leagues'
 import { createTeamCrest } from '@/lib/visualAssets'
 import { ErrorState } from '@/components/shared/StatusStates'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useLeagueSummaries } from '@/hooks/queries/football'
+import { Freshness } from '@/components/shared/Freshness'
+import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
 import type { LeagueId } from '@/services/types'
 
 const ALL_LEAGUE_IDS = leagues.map((league) => league.id)
@@ -25,9 +26,9 @@ export default function TeamsExplorer() {
   const [query, setQuery] = useState('')
   const [sortBy, setSortBy] = useState<'position' | 'points' | 'goalDifference'>('position')
 
-  const { summaries, isPending, isError, refetch } = useLeagueSummaries(
-    selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId],
-  )
+  const leagueIds = useMemo(() => (selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]), [selectedLeagueId])
+  const refresh = useRefreshLeagues(leagueIds)
+  const { summaries, isPending, isError, isFetching, failed, fetchedAt, servedStale, refetch } = useLeagueSummaries(leagueIds)
 
   const teams = useMemo(
     () =>
@@ -77,6 +78,12 @@ export default function TeamsExplorer() {
               <p className="mt-2 text-sm text-muted-foreground sm:text-base">
                 {t('teamExplorerLongSubtitle')}
               </p>
+              <Freshness fetchedAt={fetchedAt} servedStale={servedStale} isFetching={isFetching} onRefresh={refresh} className="mt-3" />
+              {failed.length && !isError ? (
+                <p role="status" className="mt-2 text-sm text-warning-fg">
+                  {t('someLeaguesUnavailable', { leagues: failed.map((id) => getLeague(id).name).join(', ') })}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-[minmax(0,240px)_auto]">

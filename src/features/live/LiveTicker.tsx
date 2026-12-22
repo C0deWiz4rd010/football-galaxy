@@ -3,28 +3,28 @@ import { CircleDot, MapPin } from 'lucide-react'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { useLocale } from '@/contexts/LocaleContext'
 import { createTeamCrest } from '@/lib/visualAssets'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { calledOffKey, EventPlayer } from '@/components/league/matchLabels'
-import type { LiveMatch, LiveMatchTeam } from '@/services/espn/liveScores'
-import type { MatchEvent } from '@/services/types'
+import { getLeague } from '@/lib/leagues'
+import type { Match, MatchEvent, Team } from '@/services/types'
 
 /** Small status pill: pulsing minute while live, FT/kickoff otherwise. */
-function LiveStatusPill({ match }: { match: LiveMatch }) {
+function LiveStatusPill({ match }: { match: Match }) {
   const { t, locale } = useLocale()
-  if (match.state === 'live') {
+  if (match.status === 'LIVE') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-live/50 bg-live/12 px-2 py-0.5 text-2xs font-semibold text-live">
         <span className="relative flex size-1.5">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-live opacity-75" />
           <span className="relative inline-flex size-1.5 rounded-full bg-live" />
         </span>
-        {match.statusLabel}
+        {match.minute === 'HT' ? t('halftimeShort') : match.minute || t('liveShort')}
       </span>
     )
   }
 
-  const isFinished = match.state === 'ft'
-  const isPostponed = match.state === 'postponed'
+  const isFinished = match.status === 'FINISHED'
+  const isPostponed = match.status === 'POSTPONED'
   return (
     <span
       className={cn(
@@ -40,19 +40,19 @@ function LiveStatusPill({ match }: { match: LiveMatch }) {
           ? t('wcFullTimeShort')
           : match.timeTbd
             ? t('kickoffTbd')
-            : match.kickoff
-            ? new Date(match.kickoff).toLocaleTimeString(locale === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
-            : t('liveScheduled')}
+            : new Date(match.utcDate).toLocaleTimeString(locale === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}
     </span>
   )
 }
 
 function TeamRow({
   team,
+  score,
   isWinner,
   emphasise,
 }: {
-  team: LiveMatchTeam
+  team: Team
+  score: number | undefined
   isWinner: boolean
   emphasise: boolean
 }) {
@@ -60,7 +60,7 @@ function TeamRow({
     <div className="flex items-center gap-2.5">
       <AssetImage
         src={team.crest}
-        fallbackSrc={createTeamCrest(team.abbreviation, team.color ?? '#334155', '#f4f4f5', 0)}
+        fallbackSrc={createTeamCrest(team.shortName, team.primaryColor, team.secondaryColor)}
         alt=""
         className="size-6 shrink-0 object-contain"
         loading="lazy"
@@ -71,7 +71,7 @@ function TeamRow({
           emphasise && isWinner ? 'font-semibold text-foreground' : 'text-foreground/90',
         )}
       >
-        {team.shortName}
+        {team.name}
       </span>
       <span
         className={cn(
@@ -79,7 +79,7 @@ function TeamRow({
           emphasise && isWinner ? 'text-foreground' : 'text-foreground/80',
         )}
       >
-        {team.score ?? '–'}
+        {score ?? '–'}
       </span>
     </div>
   )
@@ -118,10 +118,10 @@ function EventChip({ event }: { event: MatchEvent }) {
   return null
 }
 
-export function LiveMatchCard({ match }: { match: LiveMatch }) {
-  const homeWins = (match.home.score ?? 0) > (match.away.score ?? 0)
-  const awayWins = (match.away.score ?? 0) > (match.home.score ?? 0)
-  const emphasise = match.state !== 'pre'
+export function LiveMatchCard({ match, showDate }: { match: Match; showDate?: boolean }) {
+  const homeWins = (match.homeScore ?? 0) > (match.awayScore ?? 0)
+  const awayWins = (match.awayScore ?? 0) > (match.homeScore ?? 0)
+  const emphasise = match.status !== 'SCHEDULED'
   const keyEvents = match.events.filter(
     (event) => event.type === 'goal' || event.type === 'red',
   )
@@ -132,14 +132,15 @@ export function LiveMatchCard({ match }: { match: LiveMatch }) {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-          {match.leagueLabel}
+          {getLeague(match.leagueId).name}
+          {showDate ? ` · ${formatDate(match.utcDate)}` : null}
         </span>
         <LiveStatusPill match={match} />
       </div>
 
       <div className="space-y-1.5">
-        <TeamRow team={match.home} isWinner={homeWins} emphasise={emphasise} />
-        <TeamRow team={match.away} isWinner={awayWins} emphasise={emphasise} />
+        <TeamRow team={match.homeTeam} score={match.homeScore} isWinner={homeWins} emphasise={emphasise} />
+        <TeamRow team={match.awayTeam} score={match.awayScore} isWinner={awayWins} emphasise={emphasise} />
       </div>
 
       {keyEvents.length > 0 ? (
@@ -158,11 +159,11 @@ export function LiveMatchCard({ match }: { match: LiveMatch }) {
   )
 }
 
-export function LiveMatchGrid({ matches }: { matches: LiveMatch[] }) {
+export function LiveMatchGrid({ matches, showDate }: { matches: Match[]; showDate?: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {matches.map((match) => (
-        <LiveMatchCard key={`${match.leagueId}-${match.id}`} match={match} />
+        <LiveMatchCard key={`${match.leagueId}-${match.id}`} match={match} showDate={showDate} />
       ))}
     </div>
   )

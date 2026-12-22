@@ -15,7 +15,7 @@ import * as espn from './espn/league'
 import * as fdOrg from './footballDataOrg'
 import * as openLigaDb from './openLigaDb/openLigaDb'
 import type { MatchdayIndex } from '@/lib/matchdays'
-import type { FootballQueryParams, LeagueId, LeagueSummary, Match, Player, Squad, Standing, Team } from './types'
+import type { FootballQueryParams, LeagueId, LeagueSummary, Match, Player, Squad, Team } from './types'
 
 /**
  * Runs loaders in order and returns the first success. A not-found answer is
@@ -59,19 +59,33 @@ async function getFootballDataOrgLeagueSummary(params: FootballQueryParams): Pro
     playerPool: topScorers.map(({ player, team }) => ({ player, team })),
     recentMatches,
     teams: standings.map((standing) => standing.team),
-    lastUpdated: new Date().toISOString(),
+    lastUpdated: new Date(fdOrg.standingsFetchedAt(params)).toISOString(),
+    source: 'football-data.org',
+  }
+}
+
+/** Last resort for the Bundesliga: only the table, everything else reported as unavailable. */
+async function getOpenLigaDbLeagueSummary(params: FootballQueryParams): Promise<LeagueSummary> {
+  const standings = await openLigaDb.getStandings(params)
+  return {
+    league: leagues.find((item) => item.id === 'bundesliga')!,
+    season: { ...seasonInfo(params.season ?? currentSeasonId()), currentMatchday: currentMatchdayFromTable(standings, []) },
+    standings,
+    topScorers: [],
+    topAssists: [],
+    playerPool: [],
+    recentMatches: [],
+    teams: standings.map((standing) => standing.team),
+    lastUpdated: new Date(openLigaDb.standingsFetchedAt(params)).toISOString(),
+    source: 'OpenLigaDB',
+    unavailable: ['fixtures', 'leaders'],
   }
 }
 
 export function getLeagueSummary(params: FootballQueryParams = {}): Promise<LeagueSummary> {
   const leagueId = requireLeague(params.leagueId)
-  return cascade([() => espn.getLeagueSummary(leagueId), () => getFootballDataOrgLeagueSummary(params)])
-}
-
-export function getStandings(params: FootballQueryParams = {}): Promise<Standing[]> {
-  const leagueId = requireLeague(params.leagueId)
-  const loaders: Array<() => Promise<Standing[]>> = [() => espn.getStandings(leagueId), () => fdOrg.getStandings(params)]
-  if (leagueId === 'bundesliga') loaders.push(() => openLigaDb.getStandings(params))
+  const loaders = [() => espn.getLeagueSummary(leagueId), () => getFootballDataOrgLeagueSummary(params)]
+  if (leagueId === 'bundesliga') loaders.push(() => getOpenLigaDbLeagueSummary(params))
   return cascade(loaders)
 }
 
@@ -101,4 +115,4 @@ export function getPlayer(params: FootballQueryParams = {}): Promise<Player> {
   return espn.getPlayer(requireLeague(params.leagueId), params.playerId)
 }
 
-export { formFromMatches, withRecentForm } from './espn/league'
+export { forgetLeague, formFromMatches, withRecentForm } from './espn/league'

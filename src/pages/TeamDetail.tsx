@@ -10,6 +10,7 @@ import { AssetImage } from '@/components/shared/AssetImage'
 import { BackButton } from '@/components/shared/BackButton'
 import { MetricTile } from '@/components/shared/MetricTile'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { Freshness } from '@/components/shared/Freshness'
 import { ErrorState, NotFoundState } from '@/components/shared/StatusStates'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { Badge } from '@/components/ui/badge'
@@ -17,9 +18,9 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
-import { useMatches, useSquad, useStandings, useTeam, useTeamMatches } from '@/hooks/queries/football'
+import { useLeagueTable, useRefreshLeagues, useSquad, useTeam, useTeamMatches } from '@/hooks/queries/football'
 import { isNotFoundError } from '@/services/errors'
-import { formFromMatches, withRecentForm } from '@/services/footballData'
+import { formFromMatches } from '@/services/footballData'
 import { FormBadge } from '@/components/shared/FormBadge'
 import { getCrestSources, getPlayerPhotoSources } from '@/lib/assetSources'
 import { splitMatches } from '@/lib/matches'
@@ -39,11 +40,11 @@ export default function TeamDetail() {
   const notFound = isNotFoundError(error)
   const { data: squad } = useSquad(leagueId, teamId)
   const { data: matches } = useTeamMatches(leagueId, teamId)
-  const { data: standings } = useStandings(leagueId)
-  // League-wide results give every club its form, so the radar's form axis
-  // compares like with like (shared, cached query with the league dashboard).
-  const { data: seasonMatches } = useMatches(leagueId)
-  const standingsWithForm = useMemo(() => withRecentForm(standings ?? [], seasonMatches), [standings, seasonMatches])
+  // The same table as on the league page, running matches included. Every club
+  // has its form there, so the radar's form axis compares like with like.
+  const { summary, official, live } = useLeagueTable(leagueId)
+  const standingsWithForm = live?.standings ?? official
+  const refresh = useRefreshLeagues(useMemo(() => (leagueId ? [leagueId] : []), [leagueId]))
   const favorites = useFavorites()
   const { upcoming, results, calledOff } = useMemo(() => splitMatches(matches ?? []), [matches])
 
@@ -77,7 +78,7 @@ export default function TeamDetail() {
   }
 
   const players = squad?.players ?? []
-  const standing = standings?.find((item) => item.team.id === team.id)
+  const standing = standingsWithForm.find((item) => item.team.id === team.id)
   const recentForm = formFromMatches(matches ?? [], team.id)
   const ages = players.map((player) => player.age).filter((age): age is number => typeof age === 'number')
   const averageAge = ages.length > 0 ? (ages.reduce((sum, age) => sum + age, 0) / ages.length).toFixed(1) : '-'
@@ -253,6 +254,14 @@ export default function TeamDetail() {
         </StaggerGridItem>
 
         <StaggerGridItem>
+        <Freshness
+          fetchedAt={summary.data?.lastUpdated}
+          servedStale={summary.data?.servedStale}
+          source={summary.data?.source}
+          isFetching={summary.isFetching}
+          onRefresh={refresh}
+          className="mb-3"
+        />
         <Tabs defaultValue="overview">
           <div className="overflow-x-auto pb-1">
             <TabsList className="min-w-max">

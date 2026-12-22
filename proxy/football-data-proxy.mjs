@@ -89,7 +89,7 @@ function sendError(response, status, message, headers = {}) {
 }
 
 function sendStale(response, entry, cors) {
-  send(response, 200, entry.body, { ...cors, 'content-type': entry.contentType, 'cache-control': 'no-store', 'x-proxy-cache': 'stale' })
+  send(response, 200, entry.body, { ...cors, 'content-type': entry.contentType, 'cache-control': 'no-store', 'x-proxy-cache': 'stale', 'x-proxy-fetched-at': String(entry.storedAt) })
 }
 
 async function fetchUpstream(target, host) {
@@ -171,6 +171,7 @@ async function handle(request, response) {
       'content-type': cached.contentType,
       'cache-control': `public, max-age=${Math.max(0, Math.floor(ttl - age))}`,
       'x-proxy-cache': 'hit',
+      'x-proxy-fetched-at': String(cached.storedAt),
     })
   }
   const stale = cached && age < rules.maxStaleSeconds ? cached : undefined
@@ -187,12 +188,14 @@ async function handle(request, response) {
 
   const upstream = await fetchUpstream(parsed.href, host)
   if (upstream.status === 200) {
-    cacheWrite(key, { body: upstream.body, contentType: upstream.contentType, storedAt: Date.now() })
+    const storedAt = Date.now()
+    cacheWrite(key, { body: upstream.body, contentType: upstream.contentType, storedAt })
     return send(response, 200, upstream.body, {
       ...cors,
       'content-type': upstream.contentType,
       'cache-control': `public, max-age=${ttl}`,
       'x-proxy-cache': 'miss',
+      'x-proxy-fetched-at': String(storedAt),
     })
   }
   const failed = upstream.status === 0 || upstream.status === 429 || upstream.status >= 500

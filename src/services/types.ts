@@ -48,6 +48,8 @@ export interface Match {
   timeTbd?: boolean
   /** POSTPONED covers postponed, suspended and cancelled games (no score). */
   status: 'SCHEDULED' | 'LIVE' | 'FINISHED' | 'POSTPONED'
+  /** Clock of a running match as printed by the feed ("67'", "90'+2'"); "HT" at half-time. */
+  minute?: string
   /** Set with POSTPONED when the feed names the reason. */
   calledOff?: 'postponed' | 'cancelled' | 'abandoned'
   homeTeam: Team
@@ -97,11 +99,14 @@ export interface Player {
   /** No free source provides market values or contracts; only set when known. */
   marketValueEurCents?: number
   contractUntil?: string
+  /** When the season totals left the provider (epoch ms). */
+  fetchedAt?: number
   stats: PlayerStats
 }
 
 export interface Squad {
   teamId: string
+  fetchedAt?: number
   players: Player[]
 }
 
@@ -204,7 +209,10 @@ export interface LeagueSummary {
   playerPool: LeaguePlayer[]
   recentMatches: Match[]
   teams: Team[]
+  /** When the table left the provider (ISO), not when the browser asked for it. */
   lastUpdated?: string
+  /** Provider of the table, for display. */
+  source?: string
   /** Parts of the summary whose feed failed — shown as an error, not as "no data". */
   unavailable?: LeagueSummaryPart[]
   /** The table is the proxy's stored copy: the provider could not be reached. */

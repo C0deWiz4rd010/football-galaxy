@@ -104,6 +104,7 @@ if ($cached && $age < $ttl) {
         'Content-Type: ' . $cached['contentType'],
         'Cache-Control: public, max-age=' . max(0, $ttl - $age),
         'X-Proxy-Cache: hit',
+        'X-Proxy-Fetched-At: ' . $cached['storedAt'] * 1000,
     ]));
 }
 $stale = $cached && $age < (int) $rules['maxStaleSeconds'] ? $cached : null;
@@ -133,6 +134,7 @@ if ($upstream['status'] === 200) {
         'Content-Type: ' . $upstream['contentType'],
         'Cache-Control: public, max-age=' . $ttl,
         'X-Proxy-Cache: miss',
+        'X-Proxy-Fetched-At: ' . time() * 1000,
     ]));
 }
 $failed = $upstream['status'] === 0 || $upstream['status'] === 429 || $upstream['status'] >= 500;
@@ -228,7 +230,6 @@ function fg_cache_write(string $dir, string $key, string $body, string $contentT
     @rename($dir . '/' . $key . '.meta' . $suffix, $dir . '/' . $key . '.meta');
 }
 
-/** Roughly every 200th successful fetch removes cache files past the stale limit. */
 /**
  * Roughly every 50th miss: drop cache entries past the stale limit, keep at
  * most `maxCacheEntries` (oldest first) and remove rate-limit state idle for a
@@ -325,6 +326,7 @@ function fg_send_stale(array $cached, array $corsHeaders): never
         'Content-Type: ' . $cached['contentType'],
         'Cache-Control: no-store',
         'X-Proxy-Cache: stale',
+        'X-Proxy-Fetched-At: ' . $cached['storedAt'] * 1000,
     ]));
 }
 

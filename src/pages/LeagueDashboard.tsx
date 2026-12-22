@@ -1,4 +1,6 @@
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
+
+import { useQueryClient } from '@tanstack/react-query'
 
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -12,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { FormTableCard } from '@/components/league/FormTableCard'
-import { LeagueTable } from '@/components/league/LeagueTable'
+import { LeagueTable, type TableView } from '@/components/league/LeagueTable'
 import { MatchOfTheDay } from '@/components/league/MatchOfTheDay'
 import { MatchweekCard } from '@/components/league/MatchweekCard'
 import { TeamStatsCard } from '@/components/league/TeamStatsCard'
@@ -20,22 +22,21 @@ import { TopAssistsCard } from '@/components/league/TopAssistsCard'
 import { TopScorersCard } from '@/components/league/TopScorersCard'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { AssetImage } from '@/components/shared/AssetImage'
-import { DataSourceBadge } from '@/components/shared/DataSourceBadge'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Freshness } from '@/components/shared/Freshness'
 import { ErrorState, NotFoundState } from '@/components/shared/StatusStates'
 import { LeagueDashboardSkeleton } from '@/components/shared/LeagueDashboardSkeleton'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { Badge } from '@/components/ui/badge'
 import { useLocale } from '@/contexts/LocaleContext'
-import { useLeagueSummary, useMatches } from '@/hooks/queries/football'
-import { useNow } from '@/hooks/useNow'
-import { withRecentForm } from '@/services/footballData'
+import { useDataSource } from '@/contexts/DataSourceContext'
+import { refreshLeague, useLeagueTable } from '@/hooks/queries/football'
+import { useTodayScores } from '@/hooks/queries/scores'
 import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { getLeague, isLeagueId, leagueCountryKey } from '@/lib/leagues'
-import { cn, formatDateTime, formatRelativeTime } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { createLeagueLogo, createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
-import { tableMismatches } from '@/lib/tableConsistency'
 import type { Standing } from '@/services/types'
 
 function getFormPoints(standing: Standing) {
@@ -88,30 +89,25 @@ function SummaryStat({
   )
 }
 
-/** Data younger than this counts as current; older reads "as of <time>". */
-const FRESH_MS = 5 * 60_000
-
 export default function LeagueDashboard() {
   const { leagueId: routeLeagueId } = useParams()
   const validLeague = isLeagueId(routeLeagueId)
   const leagueId = validLeague ? routeLeagueId : 'premier-league'
   const { t } = useLocale()
-  const { data, isPending, error, refetch, dataUpdatedAt } = useLeagueSummary(validLeague ? leagueId : undefined)
-  const fetchedAt = dataUpdatedAt || null
-  const now = useNow()
-  // Season results (one schedule per club) load after the table and only
-  // enrich it with the form column, so they never delay the first paint.
-  const { data: seasonMatches } = useMatches(validLeague ? leagueId : undefined)
-  const standingsWithForm = useMemo(
-    () => withRecentForm(data?.standings ?? [], seasonMatches),
-    [data?.standings, seasonMatches],
-  )
+  const { season } = useDataSource()
+  const queryClient = useQueryClient()
+  // Season results load after the table and only enrich it with the form
+  // column, so they never delay the first paint.
+  const { summary, matches: seasonMatches, official, live, mismatches } = useLeagueTable(validLeague ? leagueId : undefined)
+  const { data, isPending, isFetching, error, refetch } = summary
+  const { data: scores } = useTodayScores(validLeague ? leagueId : undefined)
+  const [view, setView] = useState<TableView>('live')
+  const shownLive = view === 'live' ? live : null
   // The official matchday once its numbers are in; the table-based estimate until then.
   const officialMatchday = useMemo(() => {
     const weeks = groupMatchweeks(seasonMatches ?? [])
     return weeks[currentMatchweekIndex(weeks)]?.matchday
   }, [seasonMatches])
-  const mismatches = useMemo(() => tableMismatches(leagueId, data?.standings ?? [], seasonMatches), [leagueId, data?.standings, seasonMatches])
   const league = data?.league ?? getLeague(leagueId)
 
   if (!validLeague) {
@@ -147,24 +143,14 @@ export default function LeagueDashboard() {
     )
   }
 
-  const standings = standingsWithForm
+  const standings = shownLive?.standings ?? official
   const topScorers = data.topScorers ?? []
   const topAssists = data.topAssists ?? []
-  const recentMatches = data.recentMatches ?? []
-  const liveUpdatedAt = data.lastUpdated
+  // The same object every other view shows, with today's score.
+  const featuredId = data.recentMatches[0]?.id
+  const featuredMatch = seasonMatches?.find((match) => match.id === featuredId) ?? data.recentMatches[0]
+  const runningCount = scores?.matches.filter((match) => match.status === 'LIVE').length ?? 0
   const leadersUnavailable = Boolean(data.unavailable?.includes('leaders'))
-  // Prefer the actual client fetch time (cache-aware) for the freshness label,
-  // falling back to the payload's server timestamp.
-  const freshnessAt: number | string | null = fetchedAt ?? liveUpdatedAt ?? null
-  const freshnessMs = freshnessAt === null ? Number.NaN : new Date(freshnessAt).getTime()
-  // Data restored from the persisted cache keeps its original fetch time, so an
-  // old table reads "as of 14:02" instead of pretending to be live.
-  const isCurrent = !data.servedStale && Number.isFinite(freshnessMs) && now - freshnessMs < FRESH_MS
-  const freshnessLabel = data.servedStale
-    ? t('freshSavedCopy')
-    : isCurrent
-      ? t('freshCurrent')
-      : t('freshAsOf', { time: formatDateTime(new Date(freshnessMs).toISOString()) })
   const matchday = officialMatchday ?? data.season.currentMatchday
   const leader = standings[0]
   const topAttack = standings.length > 0
@@ -206,9 +192,6 @@ export default function LeagueDashboard() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">{t(leagueCountryKey[league.id])}</Badge>
-                  {Number.isFinite(freshnessMs) ? (
-                    <DataSourceBadge freshness={data.servedStale ? 'offline' : isCurrent ? 'live' : 'official'} label={freshnessLabel} />
-                  ) : null}
                 </div>
                 <h1 className="mt-1 text-2xl font-semibold tracking-tight">{league.name}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -222,9 +205,14 @@ export default function LeagueDashboard() {
               {typeof matchday === 'number' ? (
                 <Badge variant="outline">{t('matchday')} {matchday}</Badge>
               ) : null}
-              {freshnessAt ? (
-                <span>{t('updated')} {formatRelativeTime(freshnessAt, now)}</span>
-              ) : null}
+              <Freshness
+                fetchedAt={runningCount && shownLive ? scores?.fetchedAt : data.lastUpdated}
+                servedStale={runningCount && shownLive ? scores?.servedStale : data.servedStale}
+                liveLabel={runningCount ? t('liveCount', { count: runningCount }) : undefined}
+                source={data.source}
+                isFetching={isFetching}
+                onRefresh={() => void refreshLeague(queryClient, leagueId, season)}
+              />
             </div>
           </div>
 
@@ -261,7 +249,13 @@ export default function LeagueDashboard() {
         </StaggerGridItem>
 
         <StaggerGridItem as="section" className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
-          <LeagueTable standings={standings} mismatches={mismatches} />
+          <LeagueTable
+            standings={standings}
+            live={shownLive}
+            view={live ? view : undefined}
+            onViewChange={setView}
+            mismatches={shownLive ? undefined : mismatches}
+          />
 
           <aside className="grid gap-3 self-start">
             <div className="stat-card overflow-hidden p-3">
@@ -325,22 +319,7 @@ export default function LeagueDashboard() {
 
             <TopScorersCard title={t('topScorers')} items={topScorers} compact unavailable={leadersUnavailable} />
             <TopAssistsCard items={topAssists} compact unavailable={leadersUnavailable} />
-            <MatchOfTheDay match={recentMatches[0]} />
-
-            <div className="stat-card p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('dataFreshness')}</p>
-                  <h2 className="mt-1 text-sm font-semibold tracking-tight">
-                    {Number.isFinite(freshnessMs) ? freshnessLabel : t('liveProxy')}
-                  </h2>
-                </div>
-                <span className={isCurrent ? 'h-2.5 w-2.5 rounded-full bg-emerald-400' : 'h-2.5 w-2.5 rounded-full bg-slate-400'} />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {freshnessAt ? `${t('updated')} ${formatRelativeTime(freshnessAt, now)}` : t('tableFirstSubtitle')}
-              </p>
-            </div>
+            <MatchOfTheDay match={featuredMatch} />
           </aside>
         </StaggerGridItem>
 

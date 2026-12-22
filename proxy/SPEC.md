@@ -43,7 +43,7 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 ## Cache
 
 - Key: the target URL without fragment. Only `200` responses up to `rules.maxCacheableBytes` (2 MB) are stored, at most `rules.maxCacheEntries` (1500); the oldest go first. Entries past `maxStaleSeconds` and idle rate-limit state are pruned regularly.
-- TTL: the first `rules.ttl` entry whose `host` matches and whose `path` regex matches `pathname + search` of the target; otherwise `rules.defaultTtlSeconds`.
+- TTL: the first `rules.ttl` entry whose `host` matches and whose `path` regex matches `pathname + search` of the target; otherwise `rules.defaultTtlSeconds`. ESPN scoreboards for one day (`dates=YYYYMMDD`, 10 s) come before the month queries (600 s): the app polls the day while matches are running.
 - Fresh (age < TTL) → served without an upstream call: `x-proxy-cache: hit`.
 - Upstream `429`, `5xx`, timeout or network error with a cached copy younger than `rules.maxStaleSeconds` (7 days) → served with `x-proxy-cache: stale`.
 - Fresh upstream response → `x-proxy-cache: miss`.
@@ -52,8 +52,9 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 
 - `Content-Type` from upstream (JSON); `Cache-Control: public, max-age=<remaining TTL>` on `hit`/`miss`, `no-store` on `stale` and errors.
 - `x-proxy-cache: hit | miss | stale`; `Retry-After` on `429`.
+- `x-proxy-fetched-at`: when the body was fetched from the provider, in Unix milliseconds (whole seconds are fine), on every `200` with upstream data. The app shows this as the age of the data, so a cached copy never looks fresh.
 - Bodies are compressed (`br`/`gzip`) when the client accepts it (`Vary: Accept-Encoding`); upstream JSON shrinks 10–25×.
-- CORS: `Access-Control-Allow-Origin` echoes an allowed `Origin` (never `*`), `Vary: Origin`, `Access-Control-Expose-Headers: x-proxy-cache, retry-after`.
+- CORS: `Access-Control-Allow-Origin` echoes an allowed `Origin` (never `*`), `Vary: Origin`, `Access-Control-Expose-Headers` lists `rules.exposedHeaders`.
 - Errors are `{"error": "<short message>"}` — never upstream bodies, stack traces, keys or file paths. Upstream `4xx` statuses (e.g. `404`) pass through so the app can show "not found".
 
 ## Configuration

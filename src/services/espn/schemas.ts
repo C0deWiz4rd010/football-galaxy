@@ -95,7 +95,7 @@ export const eventSchema = z.object({
 })
 export type EspnEvent = z.infer<typeof eventSchema>
 
-export const eventsResponseSchema = z.object({ events: z.array(eventSchema).optional() })
+export const eventsResponseSchema = z.object({ events: z.array(eventSchema).nullish() })
 
 const leaderSchema = z.object({
   value: num,

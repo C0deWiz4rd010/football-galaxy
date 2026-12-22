@@ -51,17 +51,22 @@ describe('tableMismatches', () => {
   const table = [standing(0, 1), standing(1, 0)]
 
   it('is silent when table and results agree', () => {
-    expect(tableMismatches('bundesliga', table, [match('1', 'FINISHED', '2026-09-01T18:00Z')])).toEqual([])
+    expect(tableMismatches(table, [match('1', 'FINISHED', '2026-09-01T18:00Z')])).toEqual([])
   })
 
   it('names the clubs whose latest result is not in the table yet', () => {
     const matches = [match('1', 'FINISHED', '2026-09-01T18:00Z'), match('2', 'FINISHED', '2026-09-08T18:00Z')]
-    expect(tableMismatches('bundesliga', table, matches)).toHaveLength(2)
+    expect(tableMismatches(table, matches)).toHaveLength(2)
+  })
+
+  it('accepts a table that already includes a running match', () => {
+    const running: Match = { ...match('1', 'LIVE', '2026-09-01T18:00Z'), homeScore: 1, awayScore: 0 }
+    expect(tableMismatches(table, [running])).toEqual([])
   })
 
   it('does not compare sources with different club ids', () => {
     const foreign = table.map((row) => ({ ...row, team: { ...row.team, id: `fd-${row.team.id}` } }))
-    expect(tableMismatches('bundesliga', foreign, [match('1', 'FINISHED', '2026-09-01T18:00Z')])).toEqual([])
+    expect(tableMismatches(foreign, [match('1', 'FINISHED', '2026-09-01T18:00Z')])).toEqual([])
   })
 })
 

@@ -10,7 +10,8 @@ import { ErrorState } from '@/components/shared/StatusStates'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/contexts/LocaleContext'
-import { useLeagueSummaries } from '@/hooks/queries/football'
+import { Freshness } from '@/components/shared/Freshness'
+import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
 import { leagues } from '@/lib/leagues'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { League, LeagueId, LeaguePlayer } from '@/services/types'
@@ -75,8 +76,9 @@ export default function PlayersExplorer() {
   const [sortBy, setSortBy] = useState<SortKey>('goals')
   const [visible, setVisible] = useState(PAGE_SIZE)
 
-  const leagueIds = selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]
-  const { summaries, isPending, isError, failedCount, refetch } = useLeagueSummaries(leagueIds)
+  const leagueIds = useMemo(() => (selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]), [selectedLeagueId])
+  const refresh = useRefreshLeagues(leagueIds)
+  const { summaries, isPending, isError, isFetching, failed, fetchedAt, servedStale, refetch } = useLeagueSummaries(leagueIds)
 
   const players = useMemo(() => {
     const normalized = deferredQuery.trim().toLowerCase()
@@ -100,6 +102,7 @@ export default function PlayersExplorer() {
               <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">{t('playerExplorerEyebrow')}</p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t('playerExplorerTitle')}</h1>
               <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('playerExplorerLiveSubtitle')}</p>
+              <Freshness fetchedAt={fetchedAt} servedStale={servedStale} isFetching={isFetching} onRefresh={refresh} className="mt-3" />
             </div>
             <label className="surface-soft flex items-center gap-2 rounded-lg px-3 py-3 focus-within:ring-2 focus-within:ring-ring sm:min-w-[260px]">
               <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -159,7 +162,7 @@ export default function PlayersExplorer() {
                 : selectedLeagueId !== 'all'
                   ? t('showingPlayersInLeague', { count: players.length })
                   : t('showingPlayersAll', { count: players.length })}
-              {failedCount > 0 && !isPending ? <span className="ml-2">· {t('someLeaguesUnavailable', { count: failedCount })}</span> : null}
+              {failed.length > 0 ? <span className="ml-2">· {t('someLeaguesUnavailable', { leagues: failed.map((id) => leagueById.get(id)!.name).join(', ') })}</span> : null}
             </p>
 
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy={isPending}>

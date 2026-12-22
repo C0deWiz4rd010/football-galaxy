@@ -21,6 +21,10 @@ export function createPromiseCache<K, V>(ttlMs: number) {
       entries.set(key, { promise, expiresAt: now + ttlMs })
       return promise
     },
+    /** The next `get` loads again. */
+    delete(key: K) {
+      entries.delete(key)
+    },
     clear() {
       entries.clear()
     },

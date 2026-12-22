@@ -22,7 +22,9 @@
  * The proxy owns the API keys, the shared upstream budget and a server cache
  * (proxy/SPEC.md); this client is the browser-side complement that prevents us
  * from reaching the proxy more often than we have to. When the proxy answers
- * with a stored copy because the upstream failed, `wasServedStale` reports it.
+ * with a stored copy because the upstream failed, `wasServedStale` reports it;
+ * `fetchedAtOf` tells when the data left the provider, however long it sat in
+ * a cache on the way here.
  */
 
 import { buildLiveRequestUrl } from '@/services/config/liveProxy'
@@ -69,6 +71,8 @@ const HOST_RATE_LIMIT: Record<string, { limit: number; windowMs: number }> = {
 const inFlight = new Map<string, Promise<unknown>>()
 /** Targets whose last answer was the proxy's stored copy (`x-proxy-cache: stale`). */
 const staleTargets = new Set<string>()
+/** When the last answer per target was fetched from the provider (epoch ms). */
+const fetchTimes = new Map<string, number>()
 /** Reserved start times per rate-limited host, oldest first. */
 const hostStarts = new Map<string, number[]>()
 
@@ -216,6 +220,7 @@ async function runOnce<T>(
       if (response.ok) {
         if (response.headers.get('x-proxy-cache') === 'stale') staleTargets.add(targetUrl)
         else staleTargets.delete(targetUrl)
+        fetchTimes.set(targetUrl, Number(response.headers.get('x-proxy-fetched-at')) || Date.now())
         return (await response.json()) as T
       }
 
@@ -278,10 +283,16 @@ export function wasServedStale(targetUrl: string): boolean {
   return staleTargets.has(targetUrl)
 }
 
+/** Epoch ms at which the last response for `targetUrl` was fetched from the provider. */
+export function fetchedAtOf(targetUrl: string): number {
+  return fetchTimes.get(targetUrl) ?? Date.now()
+}
+
 /** Testing helper — clears dedupe + throttle state between test cases. */
 export function __resetLiveClientState(): void {
   inFlight.clear()
   staleTargets.clear()
+  fetchTimes.clear()
   hostStarts.clear()
   waiters.length = 0
   active = 0

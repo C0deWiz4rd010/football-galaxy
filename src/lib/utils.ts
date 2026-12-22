@@ -52,7 +52,9 @@ export function formatRelativeTime(input: number | string | null | undefined, no
   if (!Number.isFinite(ms)) return '—'
   const seconds = Math.round((ms - now) / 1000)
   const format = new Intl.RelativeTimeFormat(currentLocaleTag(), { numeric: 'auto', style: 'short' })
-  if (Math.abs(seconds) < 45) return format.format(0, 'second')
+  if (seconds > -10) return format.format(0, 'second')
+  // Tens are precise enough and keep the label calm.
+  if (seconds > -60) return format.format(Math.ceil(seconds / 10) * 10, 'second')
   const minutes = Math.round(seconds / 60)
   if (Math.abs(minutes) < 60) return format.format(minutes, 'minute')
   const hours = Math.round(minutes / 60)
