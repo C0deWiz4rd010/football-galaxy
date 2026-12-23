@@ -71,6 +71,9 @@ die Abnahme an und beginne Phase 5 nicht von selbst.
 - [ ] Tests für `currentMatch`, `useMatchCenter` und die Seite; beides ist bisher ungetestet und noch nie im Browser gelaufen
 - [ ] `verify:data`, Browser-Check, `## Fortschritt`, README, Design-System
 
+**CI**
+- [ ] Der CI-Lauf des offenen Pull Requests (`develop`) ist rot, auch schon vor dieser Übergabe: Lint, Typprüfung, Tests und Build sind grün, aber `npm audit` meldet 8 Schwachstellen in Abhängigkeiten (5 hoch, 3 mittel; u. a. `react-router`, `zod`, `postcss`). `npm audit fix` soll laut Ausgabe genügen; danach alles neu testen. Der Release-Workflow prüft das nicht
+
 **Aus früheren Phasen**
 - [ ] Echte Live-Spiele prüfen (Premier League am 26.12.2026): Verzögerung, Halbzeit-Anzeige, ob `summary` beim laufenden Spiel Minute und Status wie erwartet liefert
 - [ ] Wischen auf einem echten Handy, Screenreader
