@@ -1,5 +1,8 @@
 export type LeagueId = 'premier-league' | 'bundesliga' | 'la-liga' | 'serie-a' | 'ligue-1'
 
+/** Table zones; European places can shift until the domestic cups are decided. */
+export type Zone = 'ucl' | 'ucl-q' | 'uel' | 'uecl' | 'playoff' | 'rel'
+
 export type ResultCode = 'W' | 'D' | 'L'
 
 export interface League {
@@ -25,12 +28,14 @@ export interface Season {
 
 export interface MatchEvent {
   id: string
-  minute: number
-  type: 'goal' | 'yellow' | 'red' | 'substitution'
-  teamId: string
+  /** As printed by the feed, e.g. "45'+2'". */
+  minute: string
+  type: 'goal' | 'yellow' | 'red' | 'substitution' | 'other'
+  /** The side the event counts for: an own goal belongs to the team that benefits. */
+  side: 'home' | 'away'
   playerId?: string
   playerName: string
-  detail?: string
+  goalKind?: 'own' | 'penalty'
 }
 
 export interface Match {
@@ -39,7 +44,14 @@ export interface Match {
   season: string
   matchday: number
   utcDate: string
-  status: 'SCHEDULED' | 'LIVE' | 'FINISHED'
+  /** The league has not fixed the kick-off yet: `utcDate` is only a placeholder. */
+  timeTbd?: boolean
+  /** POSTPONED covers postponed, suspended and cancelled games (no score). */
+  status: 'SCHEDULED' | 'LIVE' | 'FINISHED' | 'POSTPONED'
+  /** Clock of a running match as printed by the feed ("67'", "90'+2'"); "HT" at half-time. */
+  minute?: string
+  /** Set with POSTPONED when the feed names the reason. */
+  calledOff?: 'postponed' | 'cancelled' | 'abandoned'
   homeTeam: Team
   awayTeam: Team
   homeScore?: number
@@ -48,22 +60,115 @@ export interface Match {
   events: MatchEvent[]
 }
 
+export type TimelineKind =
+  | 'kickoff'
+  | 'goal'
+  | 'penalty-missed'
+  | 'yellow'
+  | 'red'
+  | 'substitution'
+  | 'halftime'
+  | 'second-half'
+  | 'full-time'
+
+export interface PersonRef {
+  /** Player page id; absent when the feed names nobody we can link. */
+  id?: string
+  name: string
+}
+
+/** One entry of a match's course, in the order it happened. */
+export interface TimelineEvent {
+  id: string
+  kind: TimelineKind
+  /** As printed by the feed, e.g. "45'+2'"; empty at kick-off. */
+  minute: string
+  /** Absent for events of the match itself (kick-off, half-time). Own goals: the team that benefits. */
+  side?: 'home' | 'away'
+  /** Scorer, booked player, or the player coming on. */
+  player?: PersonRef
+  /** Goal: who assisted. Substitution: who went off. */
+  related?: PersonRef
+  goalKind?: 'own' | 'penalty'
+}
+
+export interface LineupPlayer {
+  id: string
+  name: string
+  /** Family name, for the pitch. */
+  shortName: string
+  number?: string
+  /** ESPN's position code ("CD-L", "AM"); "SUB" on the bench. */
+  position?: string
+  starter: boolean
+  subbedIn: boolean
+  subbedOut: boolean
+}
+
+export interface Lineup {
+  /** E.g. "4-2-3-1". */
+  formation?: string
+  starters: LineupPlayer[]
+  bench: LineupPlayer[]
+}
+
+export type MatchStatName =
+  | 'possession'
+  | 'shots'
+  | 'shotsOnTarget'
+  | 'passes'
+  | 'accuratePasses'
+  | 'corners'
+  | 'fouls'
+  | 'offsides'
+  | 'saves'
+
+/** Only what the feed reports for both sides. Possession is a percentage. */
+export type MatchStats = Partial<Record<MatchStatName, { home: number; away: number }>>
+
+/** An earlier match between the same clubs, any season and competition. */
+export interface Meeting {
+  id: string
+  utcDate: string
+  /** As named by the feed, e.g. "2025-26 German Bundesliga". */
+  competition?: string
+  homeTeam: Team
+  awayTeam: Team
+  homeScore: number
+  awayScore: number
+}
+
+export interface MatchDetails {
+  match: Match
+  city?: string
+  attendance?: number
+  /** Empty before kick-off and when the feed has no events. */
+  timeline: TimelineEvent[]
+  /** Published about an hour before kick-off. */
+  lineups: { home?: Lineup; away?: Lineup }
+  /** Undefined before kick-off and when the feed has none. */
+  stats?: MatchStats
+  /** Latest first. */
+  meetings: Meeting[]
+  /** When the data left the provider (epoch ms). */
+  fetchedAt: number
+  servedStale: boolean
+}
+
+/**
+ * Season totals as the feeds report them. ESPN has no minutes played, so there
+ * is deliberately no minutes field: starts and sub appearances are the real
+ * measure of playing time.
+ */
 export interface PlayerStats {
   appearances: number
+  starts: number
+  subAppearances: number
   goals: number
   assists: number
   yellowCards: number
   redCards: number
-  minutes: number
   trend: number[]
-  attributes: {
-    pace: number
-    shooting: number
-    passing: number
-    dribbling: number
-    defending: number
-    physical: number
-  }
 }
 
 export interface Player {
@@ -75,9 +180,10 @@ export interface Player {
   position: 'GK' | 'DF' | 'MF' | 'FW'
   nationality: string
   flag: string
-  age: number
-  heightCm: number
-  weightKg: number
+  /** Bio fields are optional: never invent them when the source omits them. */
+  age?: number
+  heightCm?: number
+  weightKg?: number
   photo: string
   /**
    * Optional ordered list of additional photo URLs to attempt before falling
@@ -85,13 +191,17 @@ export interface Player {
    * so a single broken upstream URL never breaks the UI.
    */
   photoSources?: string[]
-  marketValueEurCents: number
-  contractUntil: string
+  /** No free source provides market values or contracts; only set when known. */
+  marketValueEurCents?: number
+  contractUntil?: string
+  /** When the season totals left the provider (epoch ms). */
+  fetchedAt?: number
   stats: PlayerStats
 }
 
 export interface Squad {
   teamId: string
+  fetchedAt?: number
   players: Player[]
 }
 
@@ -114,7 +224,6 @@ export interface Team {
   capacity?: number
   primaryColor?: string
   secondaryColor?: string
-  squad?: Player[]
 }
 
 export interface FormResult {
@@ -137,13 +246,36 @@ export interface Standing {
   goalsAgainst: number
   goalDifference: number
   points: number
+  /** What this place currently leads to, as reported by the feed. */
+  zone?: Zone
+  /** Points taken away by the league (positive), already included in `points`. */
+  deduction?: number
+  /** Last five results, oldest first. Empty until season results are loaded. */
   form: FormResult[]
-  avgPossession: number
+}
+
+/**
+ * Lightweight player reference used by league-wide leader lists, which carry
+ * season totals but no profile details (position, nationality, …).
+ */
+export interface PlayerRef {
+  id: string
+  teamId: string
+  leagueId: LeagueId
+  name: string
+  number?: number
+  photo: string
+  photoSources?: string[]
+  flag?: string
+  nationality?: string
+  appearances: number
+  goals: number
+  assists: number
 }
 
 export interface Scorer {
   id: string
-  player: Player
+  player: PlayerRef
   team: Team
   goals: number
   assists: number
@@ -151,10 +283,15 @@ export interface Scorer {
 
 export interface Assist {
   id: string
-  player: Player
+  player: PlayerRef
   team: Team
   assists: number
   goals: number
+}
+
+export interface LeaguePlayer {
+  player: PlayerRef
+  team: Team
 }
 
 export interface LeagueSummary {
@@ -163,20 +300,21 @@ export interface LeagueSummary {
   standings: Standing[]
   topScorers: Scorer[]
   topAssists: Assist[]
+  /** Every player in the league's goal and assist leader lists (deduped). */
+  playerPool: LeaguePlayer[]
   recentMatches: Match[]
   teams: Team[]
+  /** When the table left the provider (ISO), not when the browser asked for it. */
   lastUpdated?: string
+  /** Provider of the table, for display. */
+  source?: string
+  /** Parts of the summary whose feed failed — shown as an error, not as "no data". */
+  unavailable?: LeagueSummaryPart[]
+  /** The table is the proxy's stored copy: the provider could not be reached. */
+  servedStale?: boolean
 }
 
-export type FootballQueryName =
-  | 'getStandings'
-  | 'getTopScorers'
-  | 'getTopAssists'
-  | 'getMatches'
-  | 'getTeam'
-  | 'getSquad'
-  | 'getPlayer'
-  | 'getLeagueSummary'
+export type LeagueSummaryPart = 'fixtures' | 'leaders'
 
 export interface FootballQueryParams {
   leagueId?: LeagueId
