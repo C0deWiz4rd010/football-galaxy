@@ -43,6 +43,7 @@ describe('live-data proxy contract', () => {
     assert.equal(ttl(`${base}?dates=20261226`), 10)
     assert.equal(ttl(`${base}?dates=202612&limit=500`), 600)
     assert.equal(ttl(base), 30)
+    assert.equal(ttl('/apis/site/v2/sports/soccer/eng.1/summary?event=401879202'), 10)
   })
 
   it('validates the target', async () => {

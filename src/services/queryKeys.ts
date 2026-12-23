@@ -21,6 +21,7 @@ export const queryKeys = {
   },
   /** `day` is a local calendar day (`YYYY-MM-DD`) or 'latest'. */
   scores: (leagueId: LeagueId | undefined, day: string) => ['scores', leagueId, day] as const,
+  match: (leagueId: LeagueId | undefined, matchId: string | undefined) => ['match', leagueId, matchId] as const,
   worldCup: (name: WorldCupQueryName, params: WorldCupQueryParams = {}) => ['world-cup-2026', name, params] as const,
   search: (query: string) => ['search', query] as const,
   proxyHealth: (url: string | null) => ['proxy-health', url] as const,

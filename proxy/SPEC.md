@@ -43,7 +43,7 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 ## Cache
 
 - Key: the target URL without fragment. Only `200` responses up to `rules.maxCacheableBytes` (2 MB) are stored, at most `rules.maxCacheEntries` (1500); the oldest go first. Entries past `maxStaleSeconds` and idle rate-limit state are pruned regularly.
-- TTL: the first `rules.ttl` entry whose `host` matches and whose `path` regex matches `pathname + search` of the target; otherwise `rules.defaultTtlSeconds`. ESPN scoreboards for one day (`dates=YYYYMMDD`, 10 s) come before the month queries (600 s): the app polls the day while matches are running.
+- TTL: the first `rules.ttl` entry whose `host` matches and whose `path` regex matches `pathname + search` of the target; otherwise `rules.defaultTtlSeconds`. ESPN scoreboards for one day (`dates=YYYYMMDD`, 10 s) come before the month queries (600 s): the app polls the day while matches are running. A single match (`summary?event=<id>`) is kept for 10 s for the same reason.
 - Fresh (age < TTL) → served without an upstream call: `x-proxy-cache: hit`.
 - Upstream `429`, `5xx`, timeout or network error with a cached copy younger than `rules.maxStaleSeconds` (7 days) → served with `x-proxy-cache: stale`.
 - Fresh upstream response → `x-proxy-cache: miss`.

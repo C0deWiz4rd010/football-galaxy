@@ -727,4 +727,14 @@ export const en: Messages = {
   leagueSwitcher: 'Switch league',
   recentSearches: 'Recent searches',
   clearRecentSearches: 'Clear recent searches',
+
+  // ── Match centre: page ──
+  metaDescMatch: 'Score, events, line-ups and statistics of the match ({league}).',
+  // [page]
+
+  // ── Match centre: line-ups and statistics ──
+  // [lineup]
+
+  // ── Match centre: links, sharing, calendar ──
+  // [links]
 }

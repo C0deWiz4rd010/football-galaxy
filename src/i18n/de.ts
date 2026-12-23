@@ -739,6 +739,16 @@ export const de = {
   leagueSwitcher: 'Liga wechseln',
   recentSearches: 'Zuletzt gesucht',
   clearRecentSearches: 'Zuletzt gesucht leeren',
+
+  // ── Match centre: page ──
+  metaDescMatch: 'Stand, Ereignisse, Aufstellungen und Statistik zum Spiel ({league}).',
+  // [page]
+
+  // ── Match centre: line-ups and statistics ──
+  // [lineup]
+
+  // ── Match centre: links, sharing, calendar ──
+  // [links]
 }
 
 export type MessageKey = keyof typeof de

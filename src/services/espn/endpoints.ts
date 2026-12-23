@@ -29,6 +29,9 @@ export function leagueCoreUrls(slug: string) {
 export const dayScoreboardUrl = (slug: string, date: string) => `${SITE}/${slug}/scoreboard?dates=${date}`
 export const monthScoreboardUrl = (slug: string, month: string) => `${SITE}/${slug}/scoreboard?dates=${month}&limit=500`
 
+/** One match with line-ups, statistics and events. */
+export const matchSummaryUrl = (slug: string, matchId: string) => `${SITE}/${slug}/summary?event=${matchId}`
+
 // The next two functions are also written into index.html with toString(), so
 // they must not use anything from outside their own body.
 

@@ -29,6 +29,7 @@ import { prefetchRoute, routeModules } from './routeModules'
 
 const ComparePage = lazyWithReload(routeModules.compare)
 const CoachDetailPage = lazyWithReload(routeModules.coach)
+const MatchDetailPage = lazyWithReload(routeModules.match)
 const LeagueDashboardPage = lazyWithReload(routeModules.league)
 const FavoritesPage = lazyWithReload(routeModules.favorites)
 const TodayPage = lazyWithReload(routeModules.today)
@@ -223,6 +224,10 @@ export const router = createBrowserRouter([
       {
         path: ':leagueId/team/:teamId/coach',
         element: <CoachDetailPage />,
+      },
+      {
+        path: ':leagueId/match/:matchId',
+        element: <MatchDetailPage />,
       },
       {
         path: ':leagueId/player/:playerId',

@@ -13,6 +13,7 @@ export const routeModules = {
   coach: () => import('@/pages/CoachDetail'),
   league: () => import('@/pages/LeagueDashboard'),
   favorites: () => import('@/pages/FavoritesPage'),
+  match: () => import('@/pages/MatchDetail'),
   today: () => import('@/pages/TodayPage'),
   player: () => import('@/pages/PlayerDetail'),
   players: () => import('@/pages/PlayersExplorer'),
@@ -30,12 +31,13 @@ function moduleFor(segments: string[]): RouteModule | undefined {
   const [first, second, , fourth] = segments
   if (!first) return 'today'
   if (first === 'world-cup-2026') return 'worldCup'
-  if (first in routeModules && first !== 'today' && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'coach') {
+  if (first in routeModules && first !== 'today' && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'coach' && first !== 'match') {
     return first as RouteModule
   }
   if (!isLeagueId(first)) return undefined
   if (second === 'team') return fourth === 'coach' ? 'coach' : 'team'
   if (second === 'player') return 'player'
+  if (second === 'match') return 'match'
   return 'league'
 }
 
@@ -56,6 +58,7 @@ export function prefetchRoute(pathname: string, queryClient: QueryClient) {
     if (!kind) return queryClient.prefetchQuery(footballQueries.summary(leagueId, season))
     if (kind === 'team' && id) return queryClient.prefetchQuery(footballQueries.team(leagueId, season, id))
     if (kind === 'player' && id) return queryClient.prefetchQuery(footballQueries.player(leagueId, season, id))
+    if (kind === 'match' && id) return import('@/hooks/queries/match').then(({ matchDetailsQuery }) => queryClient.prefetchQuery(matchDetailsQuery(leagueId, id)))
     return undefined
   })
 }

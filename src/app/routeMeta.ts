@@ -24,11 +24,12 @@ const SECTIONS: Record<string, { title: MessageKey; subtitle: MessageKey; descri
   settings: { title: 'settings', subtitle: 'settingsSubtitle', description: 'metaDescDefault' },
 }
 
-/** Pages below a league: `/:league/team/:id`, `/:league/team/:id/coach`, `/:league/player/:id`. */
+/** Pages below a league: `/:league/team/:id`, `/:league/team/:id/coach`, `/:league/player/:id`, `/:league/match/:id`. */
 const LEAGUE_PAGES = {
   team: { title: 'teamDetailTitle', description: 'metaDescTeam' },
   coach: { title: 'coachDetailTitle', description: 'metaDescTeam' },
   player: { title: 'playerDetailTitle', description: 'metaDescPlayer' },
+  match: { title: 'matchCenter', description: 'metaDescMatch' },
 } as const satisfies Record<string, { title: MessageKey; description: MessageKey }>
 
 /** Header title, subtitle and document meta for a path — one table instead of an if-chain. */
@@ -41,7 +42,7 @@ export function routeMeta(pathname: string, t: Translate): RouteMeta {
 
   const league = getLeague(isLeagueId(first) ? first : undefined)
   const subtitle = `Football Galaxy / ${league.name}`
-  const page = second === 'team' ? (fourth === 'coach' ? LEAGUE_PAGES.coach : LEAGUE_PAGES.team) : second === 'player' ? LEAGUE_PAGES.player : undefined
+  const page = second === 'team' ? (fourth === 'coach' ? LEAGUE_PAGES.coach : LEAGUE_PAGES.team) : second === 'player' ? LEAGUE_PAGES.player : second === 'match' ? LEAGUE_PAGES.match : undefined
   if (page) {
     return { title: t(page.title), subtitle, description: t(page.description, { league: league.name }), leagueId: league.id }
   }

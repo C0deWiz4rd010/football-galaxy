@@ -1,6 +1,6 @@
 # 21 – Matchday-Upgrade: richtige Daten, live, interaktiv
 
-Status: aktiv, Phasen 1 und 2 abgeschlossen, Phase 3 umgesetzt (Abnahme offen) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
+Status: aktiv, Phasen 1 bis 3 abgeschlossen, Phase 4 begonnen (nur Schritt M) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
 
 ## Context
 
@@ -261,7 +261,7 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Echte Live-Spiele: ab 26.12.2026 prüfen (Verzögerung, Halbzeit-Anzeige, ob ESPN laufende Spiele in die Tabelle einrechnet).
 - PHP-Proxy: Kopfzeile ergänzt, lokal nicht testbar; der Vertragstest läuft im CI.
 
-### Phase 3 – Heute-Seite und Navigation (23.12.2026): umgesetzt, Abnahme offen
+### Phase 3 – Heute-Seite und Navigation (23.12.2026): abgeschlossen
 
 - **J** Startseite `/` (`pages/TodayPage.tsx`, `components/today/`, `lib/today.ts`): Datumsleiste und Kalender, Favoriten → laufende Spiele → Ligen (einklappbar), Filter mit Anzahl, Torschützen und Rote Karten, neue Tore leuchten 8 Sek. und werden angesagt. Spielfreie Tage zeigen den nächsten Spieltag mit Countdown. `/live` leitet auf den Live-Filter um, der Daten-Preload lädt die Tagesabfragen vor.
 - **K** Mobile Leiste Heute, Liga, Favoriten, Suche, Mehr. Ligawechsel oben auf der Ligaseite, am Handy auch per Wischen. Filter, Sortierung, Tabs und Spieltag stehen in der URL (`hooks/useUrlState.ts`). Die Suche zeigt ohne Eingabe zuletzt Geöffnetes und Favoriten.
@@ -283,3 +283,9 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Wischen nur mit simulierten Berührungen geprüft, nicht auf einem echten Handy; Screenreader ebenfalls nicht.
 - Startlast nach dem Umbau noch nicht gegen das Ziel von 150 KB gemessen → Phase 8, Schritt Y.
 - Bei neuem Verbindungsaufbau zu ESPN dauerte ein Tag teils rund 4 Sek., danach etwa 0,5 Sek.
+
+### Phase 4 – Match-Center (23.12.2026): begonnen, pausiert
+
+- **M** Datenschicht für ein einzelnes Spiel: `services/espn/match.ts`, `hooks/queries/match.ts`, `lib/{formation,tableImpact,matchPath}.ts`, Route und Proxy-Regel. Die Seite selbst ist noch ein Platzhalter, nichts verlinkt dorthin.
+
+**Offen:** Schritte N, O und P. Alle Einzelheiten, Stolperstellen und ein Prompt für die nächste Session stehen in der [Übergabe](../handoff/2026-12-23-phase-4-match-center.md).

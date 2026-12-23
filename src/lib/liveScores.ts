@@ -54,3 +54,20 @@ export function sortForTicker(matches: Match[]): Match[] {
     (a, b) => TICKER_ORDER[a.status] - TICKER_ORDER[b.status] || a.utcDate.localeCompare(b.utcDate) * (a.status === 'FINISHED' ? -1 : 1),
   )
 }
+
+/**
+ * The one state of a match that all pages show. Today's scoreboard (`scored`)
+ * leads, because tables and lists use it too; without it the details are newer
+ * than the season list. Whichever source is further along wins, so a finished
+ * match never goes back to running.
+ */
+export function currentMatch(listed: Match | undefined, scored: Match | undefined, details: Match | undefined): Match | undefined {
+  const lead = scored && !(details && PROGRESS[details.status] > PROGRESS[scored.status]) ? scored : details
+  if (!lead) return listed
+  // Without the season list the details still know more than the scoreboard.
+  const merged = listed ? mergeScores([listed], [lead])[0]! : lead
+  const events = merged.events.length || !hasSameScore(merged, details) ? merged.events : details!.events
+  return { ...merged, venue: merged.venue ?? details?.venue, events }
+}
+
+const hasSameScore = (match: Match, other: Match | undefined) => other !== undefined && match.homeScore === other.homeScore && match.awayScore === other.awayScore

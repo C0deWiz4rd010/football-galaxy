@@ -60,6 +60,101 @@ export interface Match {
   events: MatchEvent[]
 }
 
+export type TimelineKind =
+  | 'kickoff'
+  | 'goal'
+  | 'penalty-missed'
+  | 'yellow'
+  | 'red'
+  | 'substitution'
+  | 'halftime'
+  | 'second-half'
+  | 'full-time'
+
+export interface PersonRef {
+  /** Player page id; absent when the feed names nobody we can link. */
+  id?: string
+  name: string
+}
+
+/** One entry of a match's course, in the order it happened. */
+export interface TimelineEvent {
+  id: string
+  kind: TimelineKind
+  /** As printed by the feed, e.g. "45'+2'"; empty at kick-off. */
+  minute: string
+  /** Absent for events of the match itself (kick-off, half-time). Own goals: the team that benefits. */
+  side?: 'home' | 'away'
+  /** Scorer, booked player, or the player coming on. */
+  player?: PersonRef
+  /** Goal: who assisted. Substitution: who went off. */
+  related?: PersonRef
+  goalKind?: 'own' | 'penalty'
+}
+
+export interface LineupPlayer {
+  id: string
+  name: string
+  /** Family name, for the pitch. */
+  shortName: string
+  number?: string
+  /** ESPN's position code ("CD-L", "AM"); "SUB" on the bench. */
+  position?: string
+  starter: boolean
+  subbedIn: boolean
+  subbedOut: boolean
+}
+
+export interface Lineup {
+  /** E.g. "4-2-3-1". */
+  formation?: string
+  starters: LineupPlayer[]
+  bench: LineupPlayer[]
+}
+
+export type MatchStatName =
+  | 'possession'
+  | 'shots'
+  | 'shotsOnTarget'
+  | 'passes'
+  | 'accuratePasses'
+  | 'corners'
+  | 'fouls'
+  | 'offsides'
+  | 'saves'
+
+/** Only what the feed reports for both sides. Possession is a percentage. */
+export type MatchStats = Partial<Record<MatchStatName, { home: number; away: number }>>
+
+/** An earlier match between the same clubs, any season and competition. */
+export interface Meeting {
+  id: string
+  utcDate: string
+  /** As named by the feed, e.g. "2025-26 German Bundesliga". */
+  competition?: string
+  homeTeam: Team
+  awayTeam: Team
+  homeScore: number
+  awayScore: number
+}
+
+export interface MatchDetails {
+  match: Match
+  city?: string
+  attendance?: number
+  /** Empty before kick-off and when the feed has no events. */
+  timeline: TimelineEvent[]
+  /** Published about an hour before kick-off. */
+  lineups: { home?: Lineup; away?: Lineup }
+  /** Undefined before kick-off and when the feed has none. */
+  stats?: MatchStats
+  /** Latest first. */
+  meetings: Meeting[]
+  /** When the data left the provider (epoch ms). */
+  fetchedAt: number
+  servedStale: boolean
+}
+
 /**
  * Season totals as the feeds report them. ESPN has no minutes played, so there
  * is deliberately no minutes field: starts and sub appearances are the real

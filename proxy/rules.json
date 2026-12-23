@@ -20,6 +20,7 @@
     { "host": "site.api.espn.com", "path": "/scoreboard$", "seconds": 30 },
     { "host": "site.api.espn.com", "path": "/scoreboard\\?dates=\\d{8}(&|$)", "seconds": 10 },
     { "host": "site.api.espn.com", "path": "/scoreboard\\?dates=", "seconds": 600 },
+    { "host": "site.api.espn.com", "path": "/summary\\?event=\\d+$", "seconds": 10 },
     { "host": "site.api.espn.com", "path": "/statistics", "seconds": 300 },
     { "host": "site.api.espn.com", "path": "/roster", "seconds": 21600 },
     { "host": "site.api.espn.com", "path": "/teams$", "seconds": 86400 },

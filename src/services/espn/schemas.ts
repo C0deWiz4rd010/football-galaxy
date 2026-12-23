@@ -74,24 +74,22 @@ const statusSchema = z.object({
   type: z.object({ name: str, state: str, completed: z.boolean().optional(), shortDetail: str }).optional(),
 })
 
+export const competitionSchema = z.object({
+  /** `false` while the kick-off time is a placeholder. */
+  timeValid: z.boolean().optional(),
+  venue: z.object({ fullName: str, displayName: str }).optional(),
+  details: z.array(detailSchema).optional(),
+  status: statusSchema.optional(),
+  competitors: z.array(competitorSchema).optional(),
+})
+
 export const eventSchema = z.object({
   id: str,
   date: str,
   name: str,
   week: z.object({ number: num }).optional(),
   status: statusSchema.optional(),
-  competitions: z
-    .array(
-      z.object({
-        /** `false` while the kick-off time is a placeholder. */
-        timeValid: z.boolean().optional(),
-        venue: z.object({ fullName: str, displayName: str }).optional(),
-        details: z.array(detailSchema).optional(),
-        status: statusSchema.optional(),
-        competitors: z.array(competitorSchema).optional(),
-      }),
-    )
-    .optional(),
+  competitions: z.array(competitionSchema).optional(),
 })
 export type EspnEvent = z.infer<typeof eventSchema>
 
