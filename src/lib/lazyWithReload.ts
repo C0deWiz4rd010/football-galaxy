@@ -9,6 +9,8 @@ const RELOAD_WINDOW_MS = 10_000
  * happened moments ago, give up so a genuinely broken chunk cannot loop.
  */
 function reloadOnce(): boolean {
+  // Offline a reload would only replace the saved data with the browser's error page.
+  if (!navigator.onLine) return false
   try {
     const last = Number(window.sessionStorage.getItem(RELOAD_FLAG) ?? 0)
     if (Date.now() - last < RELOAD_WINDOW_MS) return false
@@ -20,13 +22,8 @@ function reloadOnce(): boolean {
   return true
 }
 
-if (typeof window !== 'undefined') {
-  // Vite fires this when a dynamic import's preload fails.
-  window.addEventListener('vite:preloadError', (event) => {
-    if (reloadOnce()) event.preventDefault()
-  })
-}
-
+// No global `vite:preloadError` listener: links also load pages ahead on hover,
+// and such a failure must not reload the page the user is on.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors React.lazy's own constraint
 export function lazyWithReload<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
   return lazy(() =>

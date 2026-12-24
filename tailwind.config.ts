@@ -1,6 +1,13 @@
 import type { Config } from 'tailwindcss'
 import animate from 'tailwindcss-animate'
 import typography from '@tailwindcss/typography'
+import plugin from 'tailwindcss/plugin'
+
+/**
+ * Inner spacing shrinks with the compact view (`--fg-density` in tokens.css).
+ * Sizes stay on the default scale, so icons and touch targets keep theirs.
+ */
+const airy = Object.fromEntries([['3', 0.75], ['3.5', 0.875], ['4', 1], ['5', 1.25], ['6', 1.5], ['8', 2]].map(([key, rem]) => [key, `calc(${rem}rem * var(--fg-density, 1))`]))
 
 const config = {
   darkMode: ['class'],
@@ -97,6 +104,14 @@ const config = {
         toast: 'var(--fg-z-toast)',
         tooltip: 'var(--fg-z-tooltip)',
       },
+      padding: airy,
+      margin: airy,
+      gap: airy,
+      space: airy,
+      minHeight: {
+        // Rows: 48px, less in the compact view with a mouse.
+        12: 'var(--fg-row-height, 3rem)',
+      },
       spacing: {
         // 4px scale mirroring tokens.css. These coexist with Tailwind's
         // default spacing scale; use whichever reads clearer in context.
@@ -148,7 +163,12 @@ const config = {
       },
     },
   },
-  plugins: [animate, typography],
+  plugins: [
+    animate,
+    typography,
+    // Rows get lower in the compact view, but only where a mouse points.
+    plugin(({ addVariant }) => addVariant('compact', '@media (pointer: fine) { :root[data-density="compact"] & }')),
+  ],
 } satisfies Config
 
 export default config

@@ -82,6 +82,10 @@ if (
     fg_error(403, 'Target host is not allowed.', $corsHeaders);
 }
 $path = $parts['path'] ?? '/';
+// curl resolves ".." before it sends, so such a path could leave the allowed prefix.
+if (preg_match('#(^|[/\\\\])\.{1,2}([/\\\\]|$)#', rawurldecode($path))) {
+    fg_error(403, 'Target path is not allowed.', $corsHeaders);
+}
 $allowedPath = false;
 foreach ($rules['pathPrefixes'][$host] ?? [] as $prefix) {
     $allowedPath = $allowedPath || str_starts_with($path, $prefix);

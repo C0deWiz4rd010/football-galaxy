@@ -428,7 +428,8 @@ function buildBracket(fixtures: WorldCupFixture[], rawStageByFixtureId: Map<stri
 
 async function getDashboard(): Promise<WorldCupDashboard> {
   const rawMatches = await getMatches()
-  const groups = await loadGroups(rawMatches).catch(() => [] as WorldCupGroupStanding[])
+  // Failures go through: an archive without groups would be saved as complete for a day.
+  const groups = await loadGroups(rawMatches)
 
   const rawStageByFixtureId = new Map<string, string>()
   for (const match of rawMatches) {
@@ -439,7 +440,7 @@ async function getDashboard(): Promise<WorldCupDashboard> {
     .map(mapFixture)
     .sort((left, right) => left.utcDate.localeCompare(right.utcDate))
 
-  const teams = await loadTeams(groups).catch(() => [] as WorldCupTeam[])
+  const teams = await loadTeams(groups)
 
   const live = fixtures.filter((fixture) => fixture.status === 'LIVE')
   const upcoming = fixtures
@@ -481,7 +482,7 @@ async function getTeam(teamId: string): Promise<{ team: WorldCupTeam; squad: Wor
   const numericId = teamId.replace(/^fd-/, '')
   const [detail, fixtures] = await Promise.all([
     getJson(`/teams/${numericId}`, fdTeamDetailSchema),
-    loadFixtures().catch(() => [] as WorldCupFixture[]),
+    loadFixtures(),
   ])
 
   const teamFixtures = fixtures.filter(
@@ -528,7 +529,7 @@ export const footballDataWorldCupProvider: WorldCupProvider = {
   getDashboard,
   getFixtures: loadFixtures,
   getGroups: loadGroups,
-  getTeams: () => loadGroups().catch(() => []).then((groups) => loadTeams(groups)),
+  getTeams: () => loadGroups().then((groups) => loadTeams(groups)),
   getTeam,
   getFixture,
   getFixtureLineups,

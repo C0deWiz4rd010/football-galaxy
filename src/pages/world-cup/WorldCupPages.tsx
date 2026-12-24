@@ -147,7 +147,11 @@ export function WorldCupMatchesPage() {
   const { t } = useLocale()
   const { data, error, isPending: isLoading, refetch } = useWorldCupFixtures()
   const [filters, setFilters] = useState<WorldCupFilterState>(defaultWorldCupFilters)
-  const filtered = useMemo(() => filterWorldCupFixtures(data ?? [], filters), [data, filters])
+  const wc = useWorldCupLabels()
+  const filtered = useMemo(
+    () => filterWorldCupFixtures(data ?? [], filters, (fixture) => `${wc.team(fixture.homeTeam)} ${wc.team(fixture.awayTeam)} ${wc.round(fixture)}`),
+    [data, filters, wc],
+  )
 
   if (isLoading && !data) return <WorldCupLoading />
   if (error && !data) return <WorldCupError onRetry={() => void refetch()} />

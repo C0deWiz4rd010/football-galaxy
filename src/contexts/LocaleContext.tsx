@@ -3,18 +3,15 @@ import {
   type PropsWithChildren,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
-import { de, type MessageKey } from '@/i18n/de'
-import { en } from '@/i18n/en'
+import { isLoaded, loadMessages, LOCALE_KEY, type Locale, messagesFor, storedLocale } from '@/i18n/catalogs'
+import type { MessageKey } from '@/i18n/de'
 
-export type Locale = 'de' | 'en'
-export type { MessageKey }
-
-const messages = { de, en }
+export type { Locale, MessageKey }
 
 interface LocaleContextValue {
   locale: Locale
@@ -22,22 +19,7 @@ interface LocaleContextValue {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string
 }
 
-const STORAGE_KEY = 'football-galaxy-locale'
-
 const LocaleContext = createContext<LocaleContextValue | undefined>(undefined)
-
-function readInitialLocale(): Locale {
-  if (typeof window === 'undefined') {
-    return 'de'
-  }
-
-  // Storage can be blocked (private mode, strict cookie settings): default to German.
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'de'
-  } catch {
-    return 'de'
-  }
-}
 
 /** Date helpers read the language from <html lang>, so it must be set before the next render. */
 function applyLanguage(locale: Locale) {
@@ -46,20 +28,30 @@ function applyLanguage(locale: Locale) {
 }
 
 export function LocaleProvider({ children }: PropsWithChildren) {
-  const [locale, setLocaleState] = useState<Locale>(() => applyLanguage(readInitialLocale()))
-  const setLocale = useCallback((next: Locale) => setLocaleState(applyLanguage(next)), [])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, locale)
-    } catch {
-      // Not persisted; the choice still applies for this visit.
-    }
-  }, [locale])
+  // main.tsx loads the stored language first; without its texts the app starts in German.
+  const [locale, setLocaleState] = useState<Locale>(() => applyLanguage(isLoaded(storedLocale()) ? storedLocale() : 'de'))
+  // While English loads, a second click must win over the first.
+  const wanted = useRef(locale)
+  const setLocale = useCallback((next: Locale) => {
+    wanted.current = next
+    void loadMessages(next)
+      .then(() => {
+        if (wanted.current !== next) return
+        setLocaleState(applyLanguage(next))
+        // Only a choice is stored: starting in German because English did not load is none.
+        try {
+          window.localStorage.setItem(LOCALE_KEY, next)
+        } catch {
+          // Not persisted; the choice still applies for this visit.
+        }
+      })
+      // Offline and never loaded: the language stays as it is.
+      .catch(() => undefined)
+  }, [])
 
   const t = useCallback(
     (key: MessageKey, vars?: Record<string, string | number>) => {
-      const raw = messages[locale][key] ?? key
+      const raw = messagesFor(locale)[key] ?? key
       if (!vars) return raw
       return raw.replace(/\{(\w+)\}/g, (_, name: string) =>
         Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : `{${name}}`,

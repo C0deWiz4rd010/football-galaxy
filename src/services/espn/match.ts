@@ -8,10 +8,10 @@ import { z } from 'zod'
 import { NotFoundError } from '@/services/errors'
 import { fetchedAtOf, fetchLiveJson, LiveHttpError, wasServedStale } from '@/services/net/liveClient'
 
-import type { LeagueId, Lineup, LineupPlayer, MatchDetails, MatchEvent, MatchStatName, MatchStats, Meeting, TimelineEvent, TimelineKind } from '../types'
+import type { CompetitionId, Lineup, LineupPlayer, MatchDetails, MatchEvent, MatchStatName, MatchStats, Meeting, TimelineEvent, TimelineKind } from '../types'
 
-import { espnSlugByLeague, matchSummaryUrl } from './endpoints'
-import { mapEvent, mapTeam } from './mapMatch'
+import { espnSlugByCompetition, matchSummaryUrl } from './endpoints'
+import { cupStageOf, mapEvent, mapTeamOf } from './mapMatch'
 import { detailSchema, mapMatchEvents } from './matchEvents'
 import { espnPlayerId } from './players'
 import { competitionSchema, teamSchema } from './schemas'
@@ -66,6 +66,8 @@ export const summaryResponseSchema = z.object({
     id: str,
     /** `false` while the kick-off time is a placeholder. */
     timeValid: flag,
+    /** E.g. "2025-26 UEFA Champions League, Final". */
+    season: z.object({ name: str }).optional(),
     league: z.object({ slug: str, midsizeName: str }).optional(),
     competitions: z
       .array(competitionSchema.extend({ date: str, details: z.array(headerDetailSchema).optional() }))
@@ -89,7 +91,7 @@ export const summaryResponseSchema = z.object({
 type EspnSummary = z.infer<typeof summaryResponseSchema>
 
 /** Interruptions and everything ESPN may add later are skipped: they have no text in the app's language. */
-function timelineKind(event: EspnKeyEvent): TimelineKind | undefined {
+function timelineKind(event: EspnKeyEvent, hasExtraTime: boolean): TimelineKind | undefined {
   const type = event.type?.type ?? ''
   if (event.scoringPlay) return 'goal'
   if (type.startsWith('penalty')) return 'penalty-missed'
@@ -97,13 +99,17 @@ function timelineKind(event: EspnKeyEvent): TimelineKind | undefined {
   if (type.includes('yellow')) return 'yellow'
   if (type === 'substitution' || type === 'kickoff' || type === 'halftime') return type
   if (type === 'start-2nd-half') return 'second-half'
-  if (type === 'end-regular-time') return 'full-time'
+  if (type === 'end-regular-time') return hasExtraTime ? undefined : 'full-time'
+  if (type === 'start-extra-time') return 'extra-time'
+  if (type === 'end-extra-time') return 'full-time'
+  if (type === 'start-shootout') return 'shootout'
   return undefined
 }
 
 function mapTimeline(events: EspnKeyEvent[] | undefined, matchId: string, awayTeamId: string): TimelineEvent[] {
+  const hasExtraTime = Boolean(events?.some((event) => event.type?.type === 'start-extra-time'))
   return (events ?? []).flatMap((event, index) => {
-    const kind = timelineKind(event)
+    const kind = timelineKind(event, hasExtraTime)
     if (!kind || event.shootout) return []
     const playerOf = (position: number) => {
       const athlete = event.participants?.[position]?.athlete
@@ -187,15 +193,15 @@ function mapStats(boxscore: EspnSummary['boxscore']): MatchStats | undefined {
   return Object.keys(stats).length ? stats : undefined
 }
 
-function mapMeetings(raw: EspnSummary['seasonseries'], leagueId: LeagueId, matchId: string): Meeting[] {
+function mapMeetings(raw: EspnSummary['seasonseries'], leagueId: CompetitionId, matchId: string): Meeting[] {
   return (raw ?? [])
     .flatMap((series) => series.events ?? [])
     .flatMap((event): Meeting[] => {
       const sideOf = (side: string) => event.competitors?.find((item) => item.homeAway === side)
       const home = sideOf('home')
       const away = sideOf('away')
-      const homeTeam = home?.team ? mapTeam(home.team, leagueId) : null
-      const awayTeam = away?.team ? mapTeam(away.team, leagueId) : null
+      const homeTeam = home?.team ? mapTeamOf(home.team, leagueId) : null
+      const awayTeam = away?.team ? mapTeamOf(away.team, leagueId) : null
       const homeScore = Number(home?.score ?? Number.NaN)
       const awayScore = Number(away?.score ?? Number.NaN)
       const played = event.statusType?.state === 'post' && event.statusType.completed !== false
@@ -206,16 +212,16 @@ function mapMeetings(raw: EspnSummary['seasonseries'], leagueId: LeagueId, match
 }
 
 /** ESPN answers with the match whatever league the address names. */
-const isFromLeague = (header: EspnSummary['header'], leagueId: LeagueId) => {
+const isFromLeague = (header: EspnSummary['header'], leagueId: CompetitionId) => {
   const slug = header.league?.slug ?? header.league?.midsizeName?.toLowerCase()
-  return !slug || slug === espnSlugByLeague[leagueId]
+  return !slug || slug === espnSlugByCompetition[leagueId]
 }
 
-export function mapSummary(raw: unknown, leagueId: LeagueId, matchId: string): Omit<MatchDetails, 'fetchedAt' | 'servedStale'> {
+export function mapSummary(raw: unknown, leagueId: CompetitionId, matchId: string): Omit<MatchDetails, 'fetchedAt' | 'servedStale'> {
   const { header, gameInfo, keyEvents, rosters, boxscore, seasonseries } = summaryResponseSchema.parse(raw)
   const competition = header.competitions?.[0]
   const match = competition
-    ? mapEvent({ id: header.id ?? matchId, date: competition.date, competitions: [{ ...competition, timeValid: header.timeValid, details: undefined, venue: gameInfo?.venue }] }, leagueId)
+    ? mapEvent({ id: header.id ?? matchId, date: competition.date, season: { slug: cupStageOf(header.season?.name?.split(',').pop()) }, competitions: [{ ...competition, timeValid: header.timeValid, details: undefined, venue: gameInfo?.venue }] }, leagueId)
     : null
   if (!match || !isFromLeague(header, leagueId)) throw new NotFoundError(`Match "${matchId}" not found in ${leagueId}.`)
 
@@ -246,10 +252,10 @@ function headerEvents(details: Array<z.infer<typeof headerDetailSchema>> | undef
   )
 }
 
-export async function getMatchDetails(leagueId: LeagueId, matchId: string): Promise<MatchDetails> {
+export async function getMatchDetails(leagueId: CompetitionId, matchId: string): Promise<MatchDetails> {
   const notFound = () => new NotFoundError(`Match "${matchId}" not found in ${leagueId}.`)
   if (!/^\d+$/.test(matchId)) throw notFound()
-  const url = matchSummaryUrl(espnSlugByLeague[leagueId], matchId)
+  const url = matchSummaryUrl(espnSlugByCompetition[leagueId], matchId)
   const raw = await fetchLiveJson<unknown>(url).catch((error: unknown) => {
     // ESPN answers unknown ids with 404 or, for impossible ones, 400.
     throw error instanceof LiveHttpError && (error.status === 404 || error.status === 400) ? notFound() : error

@@ -1,5 +1,7 @@
 type FlagCode = 'england' | 'germany' | 'spain' | 'italy' | 'france' | 'portugal' | 'netherlands' | 'brazil'
 
+import { readableTextOn } from './color'
+
 function svgDataUri(svg: string) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
@@ -76,14 +78,17 @@ export function createTeamCrest(
 
 export function createPlayerAvatar(initials: string, color: string | undefined = FALLBACK_TEAM_COLORS.primary) {
   const safeInitials = escapeSvgText(initials)
+  // White kits exist: the silhouette takes whichever tone shows on the club colour.
+  const ink = readableTextOn(color)
+  const [head, body] = ink === '#ffffff' ? ['.38', '.28'] : ['.16', '.1']
   return svgDataUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="${safeInitials}">
       <rect width="96" height="96" rx="18" fill="${color}"/>
-      <rect y="54" width="96" height="42" fill="black" opacity=".2"/>
-      <circle cx="48" cy="32" r="19" fill="white" opacity=".38"/>
-      <path d="M18 96C16 72 30 58 48 58C66 58 80 72 78 96Z" fill="white" opacity=".28"/>
-      <path d="M43 57L48 67L53 57" fill="none" stroke="white" stroke-opacity=".45" stroke-width="2.5" stroke-linejoin="round"/>
-      <text x="48" y="39" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="900" fill="white">${safeInitials}</text>
+      <rect y="54" width="96" height="42" fill="black" opacity="${ink === '#ffffff' ? '.2' : '.08'}"/>
+      <circle cx="48" cy="32" r="19" fill="${ink}" opacity="${head}"/>
+      <path d="M18 96C16 72 30 58 48 58C66 58 80 72 78 96Z" fill="${ink}" opacity="${body}"/>
+      <path d="M43 57L48 67L53 57" fill="none" stroke="${ink}" stroke-opacity=".45" stroke-width="2.5" stroke-linejoin="round"/>
+      <text x="48" y="39" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="900" fill="${ink}">${safeInitials}</text>
     </svg>
   `)
 }

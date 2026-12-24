@@ -45,7 +45,7 @@ const TIEBREAKERS: Record<LeagueId, Criterion[]> = {
 
 type Totals = Omit<TableRow, 'position'>
 
-function totals(teamIds: Iterable<string>, results: TableResult[]): Map<string, Totals> {
+function totals(teamIds: Iterable<string>, results: TableResult[], counts?: BuildTableOptions['counts']): Map<string, Totals> {
   const rows = new Map<string, Totals>()
   for (const teamId of teamIds) {
     rows.set(teamId, { teamId, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, points: 0 })
@@ -69,8 +69,8 @@ function totals(teamIds: Iterable<string>, results: TableResult[]): Map<string, 
     const home = rows.get(result.homeId)
     const away = rows.get(result.awayId)
     if (!home || !away) continue
-    add(home, result.homeScore, result.awayScore)
-    add(away, result.awayScore, result.homeScore)
+    if (!counts || counts(result, result.homeId)) add(home, result.homeScore, result.awayScore)
+    if (!counts || counts(result, result.awayId)) add(away, result.awayScore, result.homeScore)
   }
   return rows
 }
@@ -100,17 +100,22 @@ function breakTie(leagueId: LeagueId, tied: Totals[], results: TableResult[]): T
 export interface BuildTableOptions {
   /** Points taken away by the league, as positive numbers per club. */
   deductions?: ReadonlyMap<string, number>
+  /**
+   * Limits which results count for a club (home table, last five …). Such a
+   * table has no direct comparison: clubs level on points go by goals.
+   */
+  counts?: (result: TableResult, teamId: string) => boolean
 }
 
 /** `teamIds` lists every club, so clubs without a match still appear. */
 export function buildTable(leagueId: LeagueId, teamIds: string[], results: TableResult[], options: BuildTableOptions = {}): TableRow[] {
-  const rows = [...totals(teamIds, results).values()]
+  const rows = [...totals(teamIds, results, options.counts).values()]
   for (const row of rows) row.points -= options.deductions?.get(row.teamId) ?? 0
 
   const byPoints = new Map<number, Totals[]>()
   for (const row of rows) byPoints.set(row.points, [...(byPoints.get(row.points) ?? []), row])
   return [...byPoints.entries()]
     .sort(([a], [b]) => b - a)
-    .flatMap(([, tied]) => (tied.length > 1 ? breakTie(leagueId, tied, results) : tied))
+    .flatMap(([, tied]) => (tied.length > 1 ? breakTie(leagueId, tied, options.counts ? [] : results) : tied))
     .map((row, index) => ({ ...row, position: index + 1 }))
 }

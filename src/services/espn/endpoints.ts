@@ -7,12 +7,21 @@ export const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
 export const WEB = 'https://site.web.api.espn.com/apis/v2/sports/soccer'
 export const COMMON = 'https://site.web.api.espn.com/apis/common/v3/sports/soccer'
 
+export const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer/leagues'
+
 export const espnSlugByLeague = {
   'premier-league': 'eng.1',
   bundesliga: 'ger.1',
   'la-liga': 'esp.1',
   'serie-a': 'ita.1',
   'ligue-1': 'fra.1',
+} as const
+
+export const espnSlugByCompetition = {
+  ...espnSlugByLeague,
+  'champions-league': 'uefa.champions',
+  'europa-league': 'uefa.europa',
+  'conference-league': 'uefa.europa.conf',
 } as const
 
 /** The four calls behind a league dashboard, in the order the loader awaits them. */
@@ -29,6 +38,22 @@ export function leagueCoreUrls(slug: string) {
 export const dayScoreboardUrl = (slug: string, date: string) => `${SITE}/${slug}/scoreboard?dates=${date}`
 export const monthScoreboardUrl = (slug: string, month: string) => `${SITE}/${slug}/scoreboard?dates=${month}&limit=500`
 
+/** `season` is the starting year; without it the current table. */
+export const standingsUrl = (slug: string, season?: number) => `${WEB}/${slug}/standings${season ? `?season=${season}` : ''}`
+
+/** A club's matches in one competition: results, or with `fixtures` those to come. */
+export const clubScheduleUrl = (slug: string, clubId: string, fixtures = false) => `${SITE}/${slug}/teams/${clubId}/schedule${fixtures ? '?fixture=true' : ''}`
+
+/** A club's league matches of one season by its starting year. */
+export const seasonScheduleUrl = (slug: string, clubId: string, season: number) => `${SITE}/${slug}/teams/${clubId}/schedule?season=${season}`
+
+/** A player's matches of the current season, those on the bench included. */
+export const gamelogUrl = (slug: string, athleteId: string) => `${COMMON}/${slug}/athletes/${athleteId}/gamelog`
+
+/** One player in the line-up of one match. */
+export const lineupEntryUrl = (slug: string, matchId: string, teamId: string, athleteId: string) =>
+  `${CORE}/${slug}/events/${matchId}/competitions/${matchId}/competitors/${teamId}/roster/${athleteId}`
+
 /** One match with line-ups, statistics and events. */
 export const matchSummaryUrl = (slug: string, matchId: string) => `${SITE}/${slug}/summary?event=${matchId}`
 
@@ -41,7 +66,7 @@ export const matchSummaryUrl = (slug: string, matchId: string) => `${SITE}/${slu
  */
 export function espnDays(day: string): string[] {
   const hour = 3_600_000
-  // Kick-offs in the five leagues lie between these UTC hours all year round.
+  // Kick-offs in the leagues and European cups lie between these UTC hours all year round.
   const firstKickoff = 10 * hour
   const lastKickoff = 21.5 * hour
   const [year, month, date] = day.split('-').map(Number) as [number, number, number]

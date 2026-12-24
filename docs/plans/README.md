@@ -45,4 +45,4 @@ language lives in [`docs/design-system.md`](../design-system.md).
 - [18 — Release-ready overhaul](18-release-ready-overhaul-plan.md)
 - [19 — Perfection overhaul (phases 0–6 done, rest moved to 20)](19-perfection-overhaul.md)
 - [20 — Data correctness, stability & release (completed)](20-data-correctness-and-release.md)
-- [21 — Matchday upgrade: correct data, live, interactive (active)](21-matchday-upgrade.md) — current state and next steps: [handoff](../handoff/2026-12-23-phase-4-match-center.md)
+- [21 — Matchday upgrade: correct data, live, interactive (active)](21-matchday-upgrade.md) — phases 1–7 done, phase 8 done except hosting and live checks; state and open points in its `Fortschritt` section

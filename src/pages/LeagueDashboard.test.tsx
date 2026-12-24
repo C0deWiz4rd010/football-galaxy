@@ -131,17 +131,19 @@ describe('LeagueDashboard', () => {
     getLeagueSummary.mockResolvedValue(summary)
     const next: Match = { ...finished('m1', 0, 1, 'SCHEDULED'), homeScore: undefined, awayScore: undefined }
     vi.mocked(football.getMatches).mockResolvedValue([next])
-    renderDashboard()
+    renderDashboard('/premier-league?tab=matches')
 
     const match = await screen.findByRole('button', { name: 'Test Club 1 – Test Club 2 folgen' })
+    expect(match.parentElement!.closest('a, button')).toBeNull()
+    await userEvent.click(match)
+    expect(match).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Übersicht' }))
     // The same player also leads the assists, so both stars change together.
     const players = screen.getAllByRole('button', { name: 'Leader 1 folgen' })
     expect(players).toHaveLength(2)
-    for (const star of [match, players[0]!]) {
-      expect(star.parentElement!.closest('a, button')).toBeNull()
-      await userEvent.click(star)
-    }
-    expect(match).toHaveAttribute('aria-pressed', 'true')
+    expect(players[0]!.parentElement!.closest('a, button')).toBeNull()
+    await userEvent.click(players[0]!)
     players.forEach((star) => expect(star).toHaveAttribute('aria-pressed', 'true'))
 
     const stored = JSON.parse(localStorage.getItem('football-favorites-v2')!)
@@ -208,6 +210,98 @@ describe('LeagueDashboard', () => {
 
     swipe(heading, [300, 200], [150, 210])
     await waitFor(() => expect(current()).toHaveTextContent('La Liga'))
+    // The click a lifted finger produces is swallowed; without it the next test's click would be.
+    expect(fireEvent.click(document.body)).toBe(false)
+  })
+
+  describe('table tab', () => {
+    const played = (id: string, home: number, away: number, day: string): Match => ({ ...finished(id, home, away), utcDate: `${day}T14:00:00Z` })
+    const upcoming: Match = { ...played('9', 0, 1, '2027-05-20'), status: 'SCHEDULED', homeScore: undefined, awayScore: undefined }
+    const open = (query: string) => {
+      getLeagueSummary.mockResolvedValue(emptyTable())
+      vi.mocked(football.getMatches).mockResolvedValue([played('1', 1, 0, '2026-08-15'), upcoming])
+      return renderDashboard(`/premier-league?tab=table${query}`)
+    }
+    const names = () => within(screen.getByRole('list', { name: /komplette tabelle/i })).getAllByText(/^Test Club \d$/).map((node) => node.textContent)
+
+    it('opens a row to show the matches of the club, with links to them', async () => {
+      open('')
+      const row = await screen.findByRole('button', { name: /^1.*Test Club 1/ })
+      expect(row).toHaveAttribute('aria-expanded', 'false')
+      await userEvent.click(row)
+      expect(row).toHaveAttribute('aria-expanded', 'true')
+      const panel = document.getElementById(row.getAttribute('aria-controls')!)!
+      expect(within(panel).getByRole('link', { name: /1:0/ })).toHaveAttribute('href', '/premier-league/match/1')
+      expect(within(panel).getByRole('link', { name: 'Zur Klubseite' })).toHaveAttribute('href', '/premier-league/team/100')
+    })
+
+    it('splits the table and offers no halves without matchday numbers', async () => {
+      open('&scope=home')
+      expect(await screen.findByRole('button', { name: 'Heim' })).toHaveAttribute('aria-pressed', 'true')
+      expect(names()).toEqual(['Test Club 2', 'Test Club 1'])
+      expect(screen.queryByRole('button', { name: 'Hinrunde' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Gesamt' }))
+      await waitFor(() => expect(names()).toEqual(['Test Club 1', 'Test Club 2']))
+    })
+
+    it('moves through the season with the slider', async () => {
+      vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+      getLeagueSummary.mockResolvedValue(emptyTable())
+      vi.mocked(football.getMatches).mockResolvedValue([played('1', 1, 0, '2026-08-15'), played('2', 0, 1, '2026-08-22')])
+      renderDashboard('/premier-league?tab=table&mode=journey')
+      const slider = await screen.findByRole('slider', { name: 'Runde wählen' }, { timeout: 10_000 })
+      expect(slider).toHaveValue('1')
+      const firstRow = () => screen.getAllByRole('row')[1]!
+      expect(within(firstRow()).getAllByRole('cell').at(-1)).toHaveTextContent('3')
+      fireEvent.change(slider, { target: { value: '0' } })
+      expect(firstRow()).toHaveTextContent('Test Club 2')
+      expect(within(screen.getAllByRole('row')[2]!).getAllByRole('cell').at(-1)).toHaveTextContent('0')
+    })
+
+    it('recalculates the table with a prediction, stores and resets it', async () => {
+      const view = open('&mode=calculator')
+      expect(await screen.findByText(/Noch nichts getippt/)).toBeInTheDocument()
+      const tips = screen.getByRole('group', { name: 'Test Club 1 – Test Club 2' })
+      await userEvent.click(within(tips).getByRole('button', { name: 'Sieg Test Club 1' }))
+      expect(screen.getByText(/1 getipptes Spiel/)).toBeInTheDocument()
+      fireEvent.change(within(tips).getByRole('textbox', { name: 'Tore Test Club 1' }), { target: { value: '4' } })
+      expect(screen.getAllByRole('row')[1]).toHaveTextContent('Test Club 1')
+      view.unmount()
+
+      open('&mode=calculator')
+      expect(await screen.findByRole('textbox', { name: 'Tore Test Club 1' })).toHaveValue('4')
+      await userEvent.click(screen.getByRole('button', { name: 'Zurücksetzen' }))
+      expect(screen.getByText(/Noch nichts getippt/)).toBeInTheDocument()
+      expect(Object.keys(localStorage).filter((key) => key.startsWith('football-simulation'))).toEqual([])
+    })
+
+    it('keeps the tip while one goal field is emptied for a new number', async () => {
+      open('&mode=calculator')
+      const home = await screen.findByRole('textbox', { name: 'Tore Test Club 1' })
+      const away = screen.getByRole('textbox', { name: 'Tore Test Club 2' })
+      fireEvent.change(home, { target: { value: '3' } })
+      fireEvent.change(away, { target: { value: '2' } })
+      fireEvent.change(home, { target: { value: '' } })
+      expect(home).toHaveValue('')
+      expect(away).toHaveValue('2')
+      fireEvent.change(home, { target: { value: '1' } })
+      expect([home, away].map((input) => (input as HTMLInputElement).value)).toEqual(['1', '2'])
+      await userEvent.click(screen.getByRole('button', { name: 'Zurücksetzen' }))
+    })
+
+    it('shows a shared simulation without touching the own one', async () => {
+      const key = 'football-simulation-v1:premier-league:'
+      open('&mode=calculator&sim=9.3.0')
+      expect(await screen.findByText(/Geteilte Simulation/)).toBeInTheDocument()
+      const input = screen.getByRole('textbox', { name: 'Tore Test Club 1' })
+      expect(input).toHaveValue('3')
+      expect(input).toBeDisabled()
+      expect(Object.keys(localStorage).some((name) => name.startsWith(key))).toBe(false)
+      await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }))
+      await waitFor(() => expect(screen.queryByText(/Geteilte Simulation/)).not.toBeInTheDocument())
+      expect(screen.getByRole('textbox', { name: 'Tore Test Club 1' })).toHaveValue('3')
+      expect(Object.keys(localStorage).some((name) => name.startsWith(key))).toBe(true)
+    })
   })
 
   it('shows a not-found state for an unknown league without fetching', () => {

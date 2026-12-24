@@ -35,7 +35,13 @@ jobs:
           # vite.config.ts reads the base path from VITE_BASE (Hostinger builds use /).
           VITE_BASE: /football-galaxy/
           VITE_SITE_URL: https://c0dewiz4rd010.github.io/football-galaxy
+          # Same proxy as in release.yml, which deploys to the same site.
+          VITE_LIVE_DATA_PROXY_URL: ${{ vars.VITE_LIVE_DATA_PROXY_URL }}
         run: npm run build
+
+      # SPA deep-link fallback so client-side routes resolve on GitHub Pages.
+      - name: Add SPA fallback
+        run: cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

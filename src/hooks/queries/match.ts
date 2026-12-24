@@ -4,13 +4,17 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { useNewGoals } from '@/hooks/useNewGoals'
 import { useLeagueTable } from '@/hooks/queries/football'
-import { useTodayScores } from '@/hooks/queries/scores'
+import { useClubLeagues } from '@/hooks/queries/cups'
+import { useDayScores, useToday } from '@/hooks/queries/scores'
+import { isCupId } from '@/lib/competitions'
+import { withClubLeagues } from '@/lib/cups'
+import { isLeagueId } from '@/lib/leagues'
 import { currentMatch, dayPollInterval } from '@/lib/liveScores'
 import { localDayKey } from '@/lib/matches'
 import { isNotFoundError } from '@/services/errors'
 import { getMatchDetails } from '@/services/espn/match'
 import { queryKeys } from '@/services/queryKeys'
-import type { LeagueId, MatchDetails } from '@/services/types'
+import type { CompetitionId, MatchDetails } from '@/services/types'
 
 const RETRY_MS = 60_000
 /** Attendance and statistics are still corrected in the hours after a match. */
@@ -25,7 +29,7 @@ function staleTimeOf(details: MatchDetails | undefined, now: number): number {
 }
 
 /** One match with line-ups, statistics and events; polled like the day's scores (see `dayPollInterval`). */
-export const matchDetailsQuery = (leagueId: LeagueId | undefined, matchId: string | undefined) =>
+export const matchDetailsQuery = (leagueId: CompetitionId | undefined, matchId: string | undefined) =>
   queryOptions<MatchDetails>({
     queryKey: queryKeys.match(leagueId, matchId),
     queryFn: () => getMatchDetails(leagueId!, matchId!),
@@ -45,16 +49,23 @@ export const matchDetailsQuery = (leagueId: LeagueId | undefined, matchId: strin
  * Everything the match page shows. Score, minute and status come from the same
  * place as on every other page (`currentMatch`); the details add what only
  * they know. The season list delivers the head of the page before they arrive.
+ * A cup match has no such list; the scores of its day tell leg and aggregate.
  */
-export function useMatchCenter(leagueId: LeagueId | undefined, matchId: string | undefined) {
+export function useMatchCenter(leagueId: CompetitionId | undefined, matchId: string | undefined) {
   const detailsQuery = useQuery(matchDetailsQuery(leagueId, matchId))
-  const table = useLeagueTable(leagueId)
-  const scores = useTodayScores(leagueId)
+  const isCup = isCupId(leagueId)
+  const table = useLeagueTable(isLeagueId(leagueId) ? leagueId : undefined)
   const details = detailsQuery.data
+  const today = useToday()
+  const scores = useDayScores(leagueId, isCup && details ? localDayKey(details.match.utcDate) : today)
+  const leagueOf = useClubLeagues(isCup)
 
   const listed = table.matches?.find((match) => match.id === matchId)
   const scored = scores.isError ? undefined : scores.data?.matches.find((match) => match.id === matchId)
-  const match = useMemo(() => currentMatch(listed, scored, details?.match), [listed, scored, details])
+  const match = useMemo(() => {
+    const current = currentMatch(listed, scored, details?.match)
+    return current && withClubLeagues([current], leagueOf)[0]
+  }, [listed, scored, details, leagueOf])
 
   const fetchedAt = (match?.status === 'LIVE' && scored ? scores.data?.fetchedAt : undefined) ?? details?.fetchedAt ?? scores.data?.fetchedAt
   const board = useMemo(
@@ -69,8 +80,8 @@ export function useMatchCenter(leagueId: LeagueId | undefined, matchId: string |
     match,
     details,
     table,
-    /** The first load of the details is still running. */
-    isPending: detailsQuery.isPending,
+    /** Neither the details nor a list that may know the match have answered yet. */
+    isPending: detailsQuery.isPending || (!isCup && table.matchesQuery.isPending),
     /** The last load failed; `details` may still hold the state before. */
     isError: detailsQuery.isError,
     /** The feed does not know this match. */

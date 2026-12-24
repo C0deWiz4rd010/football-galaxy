@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
-import type { FavoriteEntry } from '@/contexts/FavoritesContext'
+import type { FollowedMatch } from '@/contexts/FavoritesContext'
 
 const lostFocus = () => document.activeElement === document.body
 
@@ -9,7 +9,7 @@ const lostFocus = () => document.activeElement === document.body
  * disappears: a star that moves its row keeps the focus in the new place,
  * everything else continues at the heading, which also reads out the new day.
  */
-export function useKeepFocus(address: string, followedMatches: FavoriteEntry[]): RefObject<HTMLHeadingElement> {
+export function useKeepFocus(address: string, followedMatches: FollowedMatch[]): RefObject<HTMLHeadingElement> {
   const heading = useRef<HTMLHeadingElement>(null)
 
   const lastAddress = useRef(address)

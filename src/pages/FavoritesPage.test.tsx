@@ -19,6 +19,7 @@ vi.mock('@/services/footballData', () => ({
   forgetLeague: vi.fn(),
   withRecentForm: (standings: unknown) => standings,
 }))
+vi.mock('@/services/espn/cups', () => ({ getCupTable: vi.fn(async () => ({ standings: [], fetchedAt: Date.now(), servedStale: false })), getClubCupMatches: vi.fn(async () => []), getCupMatches: vi.fn(async () => []), getLeagueClubIds: vi.fn(async () => []) }))
 vi.mock('@/services/espn/scores', () => ({ getDayScores: vi.fn(async () => ({ matches: [], fetchedAt: Date.now(), servedStale: false })), getLatestScores: vi.fn() }))
 
 const football = await import('@/services/footballData')

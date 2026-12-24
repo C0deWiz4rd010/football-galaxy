@@ -46,13 +46,9 @@ export function LeagueDashboardSkeleton({ league }: { league?: League }) {
           )}
           <Skeleton className="h-8 w-48 rounded-full" />
         </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <Skeleton className="h-16 rounded-md" />
-          <Skeleton className="h-16 rounded-md" />
-          <Skeleton className="h-16 rounded-md" />
-          <Skeleton className="h-16 rounded-md" />
-        </div>
       </section>
+
+      <Skeleton className="h-[3.25rem] rounded-md sm:w-96" />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="stat-card space-y-3 p-4">

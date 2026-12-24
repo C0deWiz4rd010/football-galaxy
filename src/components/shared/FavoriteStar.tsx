@@ -1,13 +1,13 @@
 import { Star } from 'lucide-react'
 
-import type { FavoriteEntry } from '@/contexts/FavoritesContext'
+import type { FollowedMatch } from '@/contexts/FavoritesContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
 import { cn } from '@/lib/utils'
 
 interface FavoriteStarProps {
   kind: 'team' | 'player' | 'match'
-  entry: FavoriteEntry
+  entry: FollowedMatch
   className?: string
 }
 
@@ -24,7 +24,7 @@ export function FavoriteStar({ kind, entry, className }: FavoriteStarProps) {
       aria-label={t('followEntry', { name: entry.name })}
       title={t(active ? 'removeFavorite' : 'addFavorite')}
       className={cn(
-        'fg-press inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'fg-press inline-flex size-11 shrink-0 items-center compact:h-8 justify-center rounded-full hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active ? 'text-warning-fg' : 'text-muted-foreground/80 hover:text-warning-fg',
         className,
       )}

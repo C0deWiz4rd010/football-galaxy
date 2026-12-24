@@ -11,7 +11,9 @@ export interface ToastMessage {
   /** Plain title, or `titleKey` to translate it at render time. */
   title?: string
   titleKey?: MessageKey
-  description: string
+  /** Plain text, or `descriptionKey` to translate it at render time. */
+  description?: string
+  descriptionKey?: MessageKey
   variant?: ToastVariant
 }
 
@@ -52,7 +54,7 @@ export function Toaster() {
     const activeTimers = timers.current
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<ToastMessage>).detail
-      const key = `${detail.variant ?? 'error'}|${detail.titleKey ?? detail.title}|${detail.description}`
+      const key = `${detail.variant ?? 'error'}|${detail.titleKey ?? detail.title}|${detail.descriptionKey ?? detail.description}`
       const id = ++nextId.current
       setToasts((current) => {
         // The same failure reported by several hooks at once shows only once.
@@ -90,7 +92,7 @@ export function Toaster() {
             <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{item.titleKey ? t(item.titleKey) : item.title}</p>
-              <p className="break-words text-muted-foreground">{item.description}</p>
+              <p className="break-words text-muted-foreground">{item.descriptionKey ? t(item.descriptionKey) : item.description}</p>
             </div>
             <button
               type="button"

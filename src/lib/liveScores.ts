@@ -67,7 +67,13 @@ export function currentMatch(listed: Match | undefined, scored: Match | undefine
   // Without the season list the details still know more than the scoreboard.
   const merged = listed ? mergeScores([listed], [lead])[0]! : lead
   const events = merged.events.length || !hasSameScore(merged, details) ? merged.events : details!.events
-  return { ...merged, venue: merged.venue ?? details?.venue, events }
+  return {
+    ...merged,
+    // Only the scoreboard knows leg and aggregate of a cup tie.
+    ...(merged.cup ? { cup: { ...merged.cup, ...scored?.cup } } : {}),
+    venue: merged.venue ?? details?.venue,
+    events,
+  }
 }
 
 const hasSameScore = (match: Match, other: Match | undefined) => other !== undefined && match.homeScore === other.homeScore && match.awayScore === other.awayScore

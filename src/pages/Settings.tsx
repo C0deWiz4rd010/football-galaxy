@@ -1,15 +1,18 @@
-import { Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
+
 import { useTheme } from 'next-themes'
 
 import { ThemePicker } from '@/components/settings/ThemePicker'
 import { PageSection } from '@/components/shared/PageSection'
+import { themeModes } from '@/components/settings/themeModes'
 import { useLocale } from '@/contexts/LocaleContext'
+import { currentDensity, setDensity, type Density } from '@/lib/density'
 import { cn } from '@/lib/utils'
 
 export default function SettingsPage() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { t, locale, setLocale } = useLocale()
-  const isDark = resolvedTheme === 'dark'
+  const [density, setDensityState] = useState<Density>(currentDensity)
 
   return (
     <div className="mx-auto w-full max-w-fg-narrow space-y-fg-7">
@@ -27,30 +30,52 @@ export default function SettingsPage() {
           <p className="mb-fg-3 text-2xs font-semibold uppercase tracking-eyebrow text-muted-foreground">
             {t('mode')}
           </p>
-          <div className="grid grid-cols-2 gap-fg-2">
-            {[
-              { id: 'light', label: t('lightMode'), icon: Sun, active: !isDark },
-              { id: 'dark', label: t('darkMode'), icon: Moon, active: isDark },
-            ].map((item) => {
+          <div className="grid grid-cols-3 gap-fg-2">
+            {themeModes.map((item) => {
               const Icon = item.icon
+              const active = theme === item.id
               return (
                 <button
                   key={item.id}
                   type="button"
-                  aria-pressed={item.active}
+                  aria-pressed={active}
                   onClick={() => setTheme(item.id)}
                   className={cn(
-                    'interactive-card flex items-center justify-center gap-2 rounded-md border px-3 py-2.5 text-sm font-medium',
-                    item.active
+                    'interactive-card flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 py-2.5 text-sm font-medium',
+                    active
                       ? 'border-primary/60 bg-primary/10 text-foreground'
                       : 'border-border/55 text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
+                  <Icon className="h-4 w-4" aria-hidden />
+                  {t(item.labelKey)}
                 </button>
               )
             })}
+          </div>
+        </div>
+
+        <div className="surface-panel rounded-lg p-fg-4">
+          <p className="text-2xs font-semibold uppercase tracking-eyebrow text-muted-foreground">{t('density')}</p>
+          <p className="mb-fg-3 mt-1 text-sm text-muted-foreground">{t('densityHint')}</p>
+          <div className="grid grid-cols-2 gap-fg-2">
+            {([['comfortable', 'densityComfortable'], ['compact', 'densityCompact']] as const).map(([id, labelKey]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={density === id}
+                onClick={() => {
+                  setDensity(id)
+                  setDensityState(id)
+                }}
+                className={cn(
+                  'interactive-card min-h-11 rounded-md border px-3 py-2.5 text-sm font-medium',
+                  density === id ? 'border-primary/60 bg-primary/10 text-foreground' : 'border-border/55 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t(labelKey)}
+              </button>
+            ))}
           </div>
         </div>
       </PageSection>
@@ -70,7 +95,7 @@ export default function SettingsPage() {
                   aria-pressed={active}
                   onClick={() => setLocale(item.id as 'de' | 'en')}
                   className={cn(
-                    'interactive-card rounded-md border px-3 py-2.5 text-sm font-medium',
+                    'interactive-card min-h-11 rounded-md border px-3 py-2.5 text-sm font-medium',
                     active
                       ? 'border-primary/60 bg-primary/10 text-foreground'
                       : 'border-border/55 text-muted-foreground hover:text-foreground',

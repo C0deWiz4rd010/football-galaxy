@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FavoritesProvider, useFavoritesContext, type FavoriteEntry } from './FavoritesContext'
+import { FavoritesProvider, useFavoritesContext, type FavoriteEntry, type FollowedMatch } from './FavoritesContext'
 
 const KEY = 'football-favorites-v2'
 const DAY = 24 * 3_600_000
@@ -14,7 +14,7 @@ const load = (stored?: unknown) => {
   if (stored !== undefined) localStorage.setItem(KEY, typeof stored === 'string' ? stored : JSON.stringify(stored))
   return renderHook(useFavoritesContext, { wrapper }).result
 }
-const ids = (entries: FavoriteEntry[]) => entries.map((entry) => entry.id)
+const ids = (entries: FollowedMatch[]) => entries.map((entry) => entry.id)
 
 beforeEach(() => localStorage.clear())
 

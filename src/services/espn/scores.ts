@@ -1,15 +1,15 @@
 /**
- * Current scores from ESPN's keyless scoreboard: one request per league and
- * day. Every view that shows a score of today reads this data, so a match can
+ * Current scores from ESPN's keyless scoreboard: one request per competition
+ * and day. Every view that shows a score of today reads this data, so a match can
  * never have two different scores on two pages. Whole months only tell which
  * days have matches.
  */
 import { localDayKey } from '@/lib/matches'
 import { fetchedAtOf, fetchLiveJson, wasServedStale } from '@/services/net/liveClient'
 
-import type { LeagueId, Match } from '../types'
+import type { CompetitionId, Match } from '../types'
 
-import { dayScoreboardUrl, espnDays, espnSlugByLeague, monthScoreboardUrl } from './endpoints'
+import { dayScoreboardUrl, espnDays, espnSlugByCompetition, monthScoreboardUrl } from './endpoints'
 import { mapEvent } from './mapMatch'
 import { eventsResponseSchema } from './schemas'
 
@@ -20,7 +20,7 @@ export interface Scores {
   servedStale: boolean
 }
 
-async function loadScores(leagueId: LeagueId, urls: string[]): Promise<Scores> {
+async function loadScores(leagueId: CompetitionId, urls: string[]): Promise<Scores> {
   const payloads = await Promise.all(urls.map((url) => fetchLiveJson<unknown>(url)))
   const matches = payloads
     .flatMap((raw) => eventsResponseSchema.parse(raw).events ?? [])
@@ -34,12 +34,12 @@ async function loadScores(leagueId: LeagueId, urls: string[]): Promise<Scores> {
 }
 
 /** All matches of a league on one local calendar day (`YYYY-MM-DD`). */
-export async function getDayScores(leagueId: LeagueId, day: string): Promise<Scores> {
-  const scores = await loadScores(leagueId, espnDays(day).map((date) => dayScoreboardUrl(espnSlugByLeague[leagueId], date)))
+export async function getDayScores(leagueId: CompetitionId, day: string): Promise<Scores> {
+  const scores = await loadScores(leagueId, espnDays(day).map((date) => dayScoreboardUrl(espnSlugByCompetition[leagueId], date)))
   return { ...scores, matches: scores.matches.filter((match) => localDayKey(match.utcDate) === day) }
 }
 
 /** All matches of a league in one month (`YYYYMM`). The proxy keeps these for ten minutes: fine for dates, too old for running scores. */
-export function getMonthScores(leagueId: LeagueId, month: string): Promise<Scores> {
-  return loadScores(leagueId, [monthScoreboardUrl(espnSlugByLeague[leagueId], month)])
+export function getMonthScores(leagueId: CompetitionId, month: string): Promise<Scores> {
+  return loadScores(leagueId, [monthScoreboardUrl(espnSlugByCompetition[leagueId], month)])
 }

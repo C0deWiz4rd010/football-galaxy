@@ -1,0 +1,418 @@
+{
+ "_source": "ESPN athlete gamelog and line-up entries of a second goalkeeper, ger.1, fetched 2026-12-24, trimmed",
+ "gamelog": {
+  "names": [
+   "cleanSheet",
+   "saves",
+   "goalsConceded",
+   "totalGoals",
+   "goalAssists",
+   "foulsCommitted",
+   "foulsSuffered",
+   "yellowCards",
+   "redCards"
+  ],
+  "events": {
+   "401884700": {
+    "id": "401884700",
+    "atVs": "vs",
+    "gameDate": "2026-12-18T19:30:00.000+00:00",
+    "homeTeamId": "132",
+    "awayTeamId": "137",
+    "homeTeamScore": "2",
+    "awayTeamScore": "0",
+    "gameResult": "W",
+    "opponent": {
+     "id": "137",
+     "displayName": "Werder Bremen",
+     "abbreviation": "SVW"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884707": {
+    "id": "401884707",
+    "atVs": "@",
+    "gameDate": "2026-12-13T16:30:00.000+00:00",
+    "homeTeamId": "7911",
+    "awayTeamId": "132",
+    "homeTeamScore": "3",
+    "awayTeamScore": "1",
+    "gameResult": "L",
+    "opponent": {
+     "id": "7911",
+     "displayName": "TSG Hoffenheim",
+     "abbreviation": "TSG"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884718": {
+    "id": "401884718",
+    "atVs": "vs",
+    "gameDate": "2026-12-04T19:30:00.000+00:00",
+    "homeTeamId": "132",
+    "awayTeamId": "3307",
+    "homeTeamScore": "1",
+    "awayTeamScore": "0",
+    "gameResult": "W",
+    "opponent": {
+     "id": "3307",
+     "displayName": "SC Paderborn 07",
+     "abbreviation": "SCP"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884722": {
+    "id": "401884722",
+    "atVs": "@",
+    "gameDate": "2026-11-28T14:30:00.000+00:00",
+    "homeTeamId": "127",
+    "awayTeamId": "132",
+    "homeTeamScore": "0",
+    "awayTeamScore": "0",
+    "gameResult": "D",
+    "opponent": {
+     "id": "127",
+     "displayName": "Hamburg SV",
+     "abbreviation": "HSV"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884736": {
+    "id": "401884736",
+    "atVs": "vs",
+    "gameDate": "2026-11-20T19:30:00.000+00:00",
+    "homeTeamId": "132",
+    "awayTeamId": "122",
+    "homeTeamScore": "1",
+    "awayTeamScore": "1",
+    "gameResult": "D",
+    "opponent": {
+     "id": "122",
+     "displayName": "FC Cologne",
+     "abbreviation": "KOE"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884740": {
+    "id": "401884740",
+    "atVs": "@",
+    "gameDate": "2026-11-07T14:30:00.000+00:00",
+    "homeTeamId": "2950",
+    "awayTeamId": "132",
+    "homeTeamScore": "1",
+    "awayTeamScore": "2",
+    "gameResult": "W",
+    "opponent": {
+     "id": "2950",
+     "displayName": "Mainz",
+     "abbreviation": "M05"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884754": {
+    "id": "401884754",
+    "atVs": "vs",
+    "gameDate": "2026-10-31T17:30:00.000+00:00",
+    "homeTeamId": "132",
+    "awayTeamId": "124",
+    "homeTeamScore": "2",
+    "awayTeamScore": "2",
+    "gameResult": "D",
+    "opponent": {
+     "id": "124",
+     "displayName": "Borussia Dortmund",
+     "abbreviation": "DOR"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884759": {
+    "id": "401884759",
+    "atVs": "@",
+    "gameDate": "2026-10-25T16:30:00.000+00:00",
+    "homeTeamId": "126",
+    "awayTeamId": "132",
+    "homeTeamScore": "1",
+    "awayTeamScore": "3",
+    "gameResult": "W",
+    "opponent": {
+     "id": "126",
+     "displayName": "SC Freiburg",
+     "abbreviation": "SCF"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   },
+   "401884772": {
+    "id": "401884772",
+    "atVs": "vs",
+    "gameDate": "2026-10-17T16:30:00.000+00:00",
+    "homeTeamId": "132",
+    "awayTeamId": "11420",
+    "homeTeamScore": "6",
+    "awayTeamScore": "1",
+    "gameResult": "W",
+    "opponent": {
+     "id": "11420",
+     "displayName": "RB Leipzig",
+     "abbreviation": "RBL"
+    },
+    "team": {
+     "id": "132",
+     "abbreviation": "MUN"
+    }
+   }
+  },
+  "seasonTypes": [
+   {
+    "displayName": "2026-27 German Bundesliga",
+    "categories": [
+     {
+      "events": [
+       {
+        "eventId": "401884700",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884707",
+        "stats": [
+         "0",
+         "5",
+         "3",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884718",
+        "stats": [
+         "1",
+         "6",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884722",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884736",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884740",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884754",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884759",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       },
+       {
+        "eventId": "401884772",
+        "stats": [
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "lineups": {
+  "401884700": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884707": {
+   "playerId": 113733,
+   "starter": true,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884718": {
+   "playerId": 113733,
+   "starter": true,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884722": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884736": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884740": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884754": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884759": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  },
+  "401884772": {
+   "playerId": 113733,
+   "starter": false,
+   "subbedIn": {
+    "didSub": false
+   },
+   "subbedOut": {
+    "didSub": false
+   }
+  }
+ }
+}

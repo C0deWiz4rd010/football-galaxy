@@ -1,10 +1,12 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { BookOpen, Moon, Sun, X } from 'lucide-react'
+import { BookOpen, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { NavLink } from 'react-router-dom'
 
 import { exploreNav, toolsNav, worldCupNav } from '@/app/navigation'
+import { themeModes } from '@/components/settings/themeModes'
 import { useLocale } from '@/contexts/LocaleContext'
+import { cups } from '@/lib/competitions'
 import { leagues } from '@/lib/leagues'
 import { cn } from '@/lib/utils'
 
@@ -41,7 +43,7 @@ export default function MobileNavSheet({
   onOpenHandbook: () => void
 }) {
   const { t, locale, setLocale } = useLocale()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const close = () => onOpenChange(false)
 
   return (
@@ -84,6 +86,28 @@ export default function MobileNavSheet({
                   >
                     <img src={league.logo} alt="" width={28} height={28} decoding="async" className="h-7 w-7 rounded-xs bg-white/90 object-contain p-0.5" />
                     {league.abbreviation}
+                  </NavLink>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t('europeanCups')}>
+              <div className="grid grid-cols-3 gap-1.5">
+                {cups.map((league) => (
+                  <NavLink
+                    key={league.id}
+                    to={`/${league.id}`}
+                    onClick={close}
+                    aria-label={league.name}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-16 text-center flex-col items-center justify-center gap-1 rounded-md border px-1 text-2xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        isActive ? 'border-primary/60 bg-primary/10 text-foreground' : 'border-border/60 text-muted-foreground',
+                      )
+                    }
+                  >
+                    <img src={league.logo} alt="" width={28} height={28} decoding="async" className="h-7 w-7 rounded-xs bg-white/90 object-contain p-0.5" />
+                    {league.name}
                   </NavLink>
                 ))}
               </div>
@@ -135,12 +159,11 @@ export default function MobileNavSheet({
 
             <Section title={t('appearance')}>
               <div className="flex gap-1.5">
-                <button type="button" aria-pressed={resolvedTheme !== 'dark'} onClick={() => setTheme('light')} className={chipClass(resolvedTheme !== 'dark')}>
-                  <Sun className="h-4 w-4" aria-hidden /> {t('lightMode')}
-                </button>
-                <button type="button" aria-pressed={resolvedTheme === 'dark'} onClick={() => setTheme('dark')} className={chipClass(resolvedTheme === 'dark')}>
-                  <Moon className="h-4 w-4" aria-hidden /> {t('darkMode')}
-                </button>
+                {themeModes.map(({ id, labelKey, icon: Icon }) => (
+                  <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)} className={chipClass(theme === id)}>
+                    <Icon className="h-4 w-4" aria-hidden /> {t(labelKey)}
+                  </button>
+                ))}
               </div>
               <div className="flex gap-1.5" role="group" aria-label={t('language')}>
                 {(['de', 'en'] as const).map((id) => (

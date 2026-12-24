@@ -5,7 +5,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 import { DEV_PROXY_URL, normalizeProxyBase } from './src/services/config/proxyUrl'
-import { dayScoreboardUrl, espnDays, espnSlugByLeague, leagueCoreUrls, requestedDay } from './src/services/espn/endpoints'
+import { dayScoreboardUrl, espnDays, espnSlugByCompetition, espnSlugByLeague, leagueCoreUrls, requestedDay } from './src/services/espn/endpoints'
 
 /** Preloads the Latin Inter file so text does not swap fonts after first paint. */
 function preloadMainFont(): Plugin {
@@ -46,7 +46,7 @@ function preloadPageData(): Plugin {
       if (!proxy) return
       const slugs = Object.entries(espnSlugByLeague)
       const leagueUrls = Object.fromEntries(slugs.map(([leagueId, slug]) => [leagueId, Object.values(leagueCoreUrls(slug))]))
-      const dayUrls = slugs.map(([, slug]) => dayScoreboardUrl(slug, '%day'))
+      const dayUrls = Object.values(espnSlugByCompetition).map((slug) => dayScoreboardUrl(slug, '%day'))
       script = `(function(){
 var base=${JSON.stringify(config.base)},proxy=${JSON.stringify(proxy)},leagues=${JSON.stringify(leagueUrls)},days=${JSON.stringify(dayUrls)};
 var espnDays=${espnDays.toString()};
@@ -67,7 +67,7 @@ if(urls)urls.forEach(function(url){var link=document.createElement('link');link.
 /** Public pages for the sitemap (detail pages depend on live data and are reached by links). */
 const SITEMAP_PATHS = [
   '',
-  ...Object.keys(espnSlugByLeague),
+  ...Object.keys(espnSlugByCompetition),
   'players',
   'teams',
   'compare',
@@ -150,6 +150,8 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.ts',
     css: true,
+    // Node 25+ ships its own `localStorage`, which hides the one of jsdom.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
     // proxy/tests need a running proxy: `npm run test:proxy`.
     exclude: ['node_modules/**', 'dist/**', 'dist-hostinger/**', 'proxy/**'],
     coverage: {

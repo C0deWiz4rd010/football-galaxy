@@ -1,32 +1,31 @@
 import { useMemo } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
-import { ArrowRight, Award, Clock3, Shield, Sparkles, Star, Target } from 'lucide-react'
+import { Star } from 'lucide-react'
 
 import { CompareButton } from '@/components/player/CompareButton'
+import { PlayerFormCard } from '@/components/player/PlayerFormCard'
 import { PlayerHeader } from '@/components/player/PlayerHeader'
 import { BackButton } from '@/components/shared/BackButton'
 import { PerformanceChart } from '@/components/player/PerformanceChart'
+import { PlayerMatchLog } from '@/components/player/PlayerMatchLog'
 import { PlayerRadarChart } from '@/components/player/RadarChart'
 import { StatBar } from '@/components/player/StatBar'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { MetricTile } from '@/components/shared/MetricTile'
-import { FormBadge } from '@/components/shared/FormBadge'
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { DetailSkeleton } from '@/components/shared/DetailSkeleton'
 import { ErrorState, NotFoundState } from '@/components/shared/StatusStates'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { ResultsTimeline } from '@/components/team/ResultsTimeline'
-import { Badge } from '@/components/ui/badge'
 import { useLocale } from '@/contexts/LocaleContext'
 import { Freshness } from '@/components/shared/Freshness'
 import { useLeagueSummary, usePlayer, useRefreshLeagues, useTeam, useTeamMatches } from '@/hooks/queries/football'
+import { usePlayerLog } from '@/hooks/queries/clubs'
 import { isNotFoundError } from '@/services/errors'
 import { useFavorites } from '@/hooks/useFavorites'
 import { isLeagueId } from '@/lib/leagues'
 import { splitMatches } from '@/lib/matches'
 import type { Player } from '@/services/types'
-import { formLabelKey, getFormScore, traitKey } from '@/lib/player-ratings'
 import { useEntityTitle } from '@/app/documentMeta'
 
 function FollowButton({ player }: { player: Player }) {
@@ -51,7 +50,7 @@ function FollowButton({ player }: { player: Player }) {
 }
 
 export default function PlayerDetail() {
-  const { locale, t } = useLocale()
+  const { t } = useLocale()
   const params = useParams()
   const leagueId = isLeagueId(params.leagueId) ? params.leagueId : undefined
   const playerId = params.playerId
@@ -65,6 +64,7 @@ export default function PlayerDetail() {
   const { data: matches } = useTeamMatches(leagueId, player?.teamId)
   // Only resolves once the player (and therefore its team id) is known.
   const { data: team } = useTeam(leagueId, player?.teamId)
+  const log = usePlayerLog(leagueId, player?.id)
 
   const playerMatches = useMemo(() => {
     if (!player || !matches) {
@@ -100,19 +100,14 @@ export default function PlayerDetail() {
   if (isPending || !player) {
     return (
       <PageWrapper>
-        <LoadingSpinner />
+        <DetailSkeleton kind="player" backTo={`/${leagueId}`} />
       </PageWrapper>
     )
   }
 
-  const card = getFormScore(player)
   const teamStanding = leagueSummary?.standings.find(
     (standing) => standing.team.id === player.teamId,
   )
-  const contributionRate =
-    player.stats.appearances > 0
-      ? ((player.stats.goals + player.stats.assists) / player.stats.appearances).toFixed(2)
-      : '0.00'
 
   return (
     <PageWrapper>
@@ -125,7 +120,7 @@ export default function PlayerDetail() {
             action={
               <div className="flex items-center gap-2">
                 <FollowButton player={player} />
-                <CompareButton playerId={player.id} leagueId={player.leagueId} />
+                <CompareButton to={`/compare?p1=${encodeURIComponent(player.id)}&l1=${player.leagueId}`} />
               </div>
             }
           />
@@ -134,119 +129,19 @@ export default function PlayerDetail() {
 
         <StaggerGridItem className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
           <div className="space-y-4">
-            <section className="stat-card">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('playerProfile')}
-                  </p>
-                  <h2 className="mt-1 text-xl font-semibold tracking-tight">{t('liveProfileOverview')}</h2>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{player.position}</Badge>
-                  <FormBadge player={player} variant="full" />
-                </div>
+            <StatBar player={player} standing={teamStanding} log={log.data?.matches} />
+            <PlayerMatchLog player={player} clubName={team?.name ?? ''} log={log} />
+            {/* The radar ranks goals and assists, which says nothing about a goalkeeper. */}
+            {player.position === 'GK' ? null : (
+              <div className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
+                <PlayerRadarChart player={player} pool={leaderPool} />
+                <PerformanceChart player={player} />
               </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4">
-                <MetricTile
-                  label={t('formScore')}
-                  value={String(card.score)}
-                  helper={t('formDerivedFromResults', { label: t(formLabelKey[card.label]) })}
-                  icon={<Award className="h-4 w-4 text-amber-400" />}
-                />
-                <MetricTile
-                  label={t('contribution')}
-                  value={contributionRate}
-                  helper={t('contributionHelper')}
-                  icon={<Target className="h-4 w-4 text-orange-400" />}
-                />
-                <MetricTile
-                  label={t('startsLabel')}
-                  value={`${player.stats.starts}/${player.stats.appearances}`}
-                  helper={t('startsHelper')}
-                  icon={<Clock3 className="h-4 w-4 text-sky-400" />}
-                />
-                <MetricTile
-                  label={t('discipline')}
-                  value={`${player.stats.yellowCards}/${player.stats.redCards}`}
-                  helper={t('disciplineHelper')}
-                  icon={<Shield className="h-4 w-4 text-emerald-400" />}
-                />
-              </div>
-
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <div className="surface-soft rounded-lg p-3">
-                  <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('squadContext')}
-                  </p>
-                  <p className="mt-2 text-lg font-semibold">
-                    {team ? team.name : t('teamLoading')}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {teamStanding
-                      ? t('teamStandingContext', { position: teamStanding.position, points: teamStanding.points })
-                      : t('leagueStandingUnavailable')}
-                  </p>
-                </div>
-                <div className="surface-soft rounded-lg p-3">
-                  <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('appearancesLabel')}
-                  </p>
-                  <p className="mt-2 text-lg font-semibold tabular-nums">
-                    {player.stats.appearances.toLocaleString(locale)}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {player.stats.appearances > 0
-                      ? t('startsAndSubs', { starts: player.stats.starts, subs: player.stats.subAppearances })
-                      : t('noAppearancesYet')}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <StatBar player={player} />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <PlayerRadarChart player={player} pool={leaderPool} />
-              <PerformanceChart player={player} />
-            </div>
+            )}
           </div>
 
           <div className="space-y-4">
-            <section className="stat-card">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">
-                    {t('scoutingNotes')}
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold tracking-tight">
-                    {t('footballGalaxyRead')}
-                  </h2>
-                </div>
-                <Sparkles className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-                <p>
-                  {t('playerFormSummary', { name: player.name, label: t(formLabelKey[card.label]), score: card.score })}
-                </p>
-                {card.traits.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {card.traits.map((trait) => (
-                      <Badge key={trait} variant="outline">{t(traitKey[trait])}</Badge>
-                    ))}
-                  </div>
-                ) : null}
-                {team ? (
-                  <Link
-                    to={`/${team.leagueId}/team/${team.id}`}
-                    className="inline-flex min-h-10 items-center gap-2 font-medium text-foreground hover:text-primary"
-                  >
-                    {t('openFullTeamContext')}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                ) : null}
-              </div>
-            </section>
+            <PlayerFormCard player={player} log={log} />
 
             <section className="stat-card">
               <div className="mb-3">
@@ -256,7 +151,7 @@ export default function PlayerDetail() {
                 <h2 className="mt-1 text-base font-semibold tracking-tight">{t('recentTeamMatches')}</h2>
               </div>
               {team ? (
-                <ResultsTimeline matches={playerMatches.slice(0, 6)} team={team} />
+                <ResultsTimeline matches={playerMatches.slice(0, 4)} team={team} />
               ) : (
                 <EmptyState
                   title={t('noMatchContext')}

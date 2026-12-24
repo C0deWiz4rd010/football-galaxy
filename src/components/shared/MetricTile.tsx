@@ -36,7 +36,7 @@ export function MetricTile({
         <p className={cn('truncate text-2xs uppercase tracking-eyebrow', subtle)}>{label}</p>
       </div>
       <p className="mt-1 font-mono text-2xl font-bold leading-none tabular-nums">{value}</p>
-      {helper ? <p className={cn('mt-1 truncate text-xs', subtle)}>{helper}</p> : null}
+      {helper ? <p className={cn('mt-1 text-xs', subtle)}>{helper}</p> : null}
     </div>
   )
 }

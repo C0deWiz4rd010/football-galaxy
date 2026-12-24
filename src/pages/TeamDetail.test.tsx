@@ -19,6 +19,8 @@ vi.mock('@/services/footballData', () => ({
   withRecentForm: (standings: unknown) => standings,
 }))
 
+vi.mock('@/services/espn/previousSeason', () => ({ getPreviousSeason: vi.fn(async () => null) }))
+vi.mock('@/services/espn/cups', () => ({ getCupTable: vi.fn(async () => ({ standings: [], fetchedAt: Date.now(), servedStale: false })), getClubCupMatches: vi.fn(async () => []), getCupMatches: vi.fn(async () => []), getLeagueClubIds: vi.fn(async () => []) }))
 vi.mock('@/services/espn/scores', () => ({ getDayScores: vi.fn(async () => ({ matches: [], fetchedAt: Date.now(), servedStale: false })), getLatestScores: vi.fn() }))
 
 const football = await import('@/services/footballData')
@@ -43,6 +45,17 @@ describe('TeamDetail states', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /erneut versuchen|try again/i })).toBeInTheDocument()
+  })
+
+  it('says that the schedule failed instead of "no next match"', async () => {
+    getTeam.mockResolvedValue(makeTeam(0) as Awaited<ReturnType<typeof football.getTeam>>)
+    vi.mocked(football.getMatches).mockRejectedValueOnce(new Error('down'))
+    renderTeam()
+
+    expect((await screen.findAllByText('Die Spiele konnten nicht geladen werden')).length).toBe(2)
+    expect(screen.queryByText('Noch kein Trend')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Statistik' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
   it('opens the tab named in the URL and follows the club with a star', async () => {

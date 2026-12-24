@@ -142,3 +142,15 @@
     --fg-duration-hero: 0ms;
   }
 }
+
+/* Compact view (Settings): tighter spacing; rows only shrink where a mouse points. */
+:root[data-density='compact'] {
+  --fg-density: 0.7;
+  --fg-row-height: 2.75rem;
+}
+
+@media (pointer: fine) {
+  :root[data-density='compact'] {
+    --fg-row-height: 2.25rem;
+  }
+}

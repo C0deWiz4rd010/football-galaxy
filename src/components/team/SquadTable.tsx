@@ -13,13 +13,15 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { AssetImage } from '@/components/shared/AssetImage'
-import { FormBadge } from '@/components/shared/FormBadge'
+import { Segmented } from '@/components/shared/Segmented'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/contexts/LocaleContext'
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery'
 import { getPlayerPhotoSources } from '@/lib/assetSources'
-import { getFormScore } from '@/lib/player-ratings'
+import { useUrlState } from '@/hooks/useUrlState'
+import { POSITION_ORDER, positionGroupKey, positionShortKey, type PositionCode } from '@/lib/positions'
 import { cn } from '@/lib/utils'
+import { countryName } from '@/lib/countries'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { Player } from '@/services/types'
 
@@ -41,7 +43,7 @@ function Avatar({ player, size }: { player: Player; size: number }) {
 }
 
 const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   return (
     <li>
       <Link
@@ -52,7 +54,7 @@ const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{player.name}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {[player.number ? `#${player.number}` : null, player.position, player.nationality].filter(Boolean).join(' · ')}
+            {[player.number ? `#${player.number}` : null, t(positionShortKey[player.position]), countryName(player.nationality, locale)].filter(Boolean).join(' · ')}
           </span>
         </span>
         <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
@@ -63,7 +65,6 @@ const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
             {player.stats.appearances} {t('colApps')}
           </span>
         </span>
-        <FormBadge player={player} variant="score" />
       </Link>
     </li>
   )
@@ -72,13 +73,25 @@ const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
 /** Columns hidden on `md` (tablet) and shown from `lg`. */
 const wideOnly = new Set(['age', 'yellow', 'nationality'])
 
+const POSITIONS: readonly (PositionCode | 'all')[] = ['all', ...POSITION_ORDER]
+/** Column headers do the sorting on wide screens, a menu on phones. */
+const MOBILE_SORTS = [
+  ['number', 'sortNumber'],
+  ['name', 'sortName'],
+  ['apps', 'sortAppearances'],
+  ['goals', 'sortGoals'],
+  ['assists', 'sortAssists'],
+] as const
+
 export function SquadTable({ players }: { players: Player[] }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const searchId = useId()
   const [sorting, setSorting] = useState<SortingState>([])
   const [query, setQuery] = useState('')
   const globalFilter = useDeferredValue(query)
+  const [position, setPosition] = useUrlState('pos', POSITIONS, 'all')
+  const shown = useMemo(() => (position === 'all' ? players : players.filter((player) => player.position === position)), [players, position])
 
   const columns = useMemo<ColumnDef<Player>[]>(
     () => [
@@ -97,33 +110,27 @@ export function SquadTable({ players }: { players: Player[] }) {
           </Link>
         ),
       },
-      { id: 'position', accessorKey: 'position', header: t('colPos') },
+      { id: 'position', accessorFn: (player) => POSITION_ORDER.indexOf(player.position), header: t('colPos'), cell: ({ row }) => t(positionShortKey[row.original.position]) },
       { id: 'age', accessorFn: (player) => player.age ?? 0, header: t('colAge'), cell: ({ row }) => row.original.age ?? '–' },
       { id: 'apps', accessorFn: (player) => player.stats.appearances, header: t('colApps'), sortDescFirst: true },
       { id: 'goals', accessorFn: (player) => player.stats.goals, header: t('colGoals'), sortDescFirst: true },
       { id: 'assists', accessorFn: (player) => player.stats.assists, header: t('colAssists'), sortDescFirst: true },
       { id: 'yellow', accessorFn: (player) => player.stats.yellowCards, header: t('colYellow'), sortDescFirst: true },
-      {
-        id: 'form',
-        accessorFn: (player) => getFormScore(player).score,
-        header: t('formShort'),
-        sortDescFirst: true,
-        cell: ({ row }) => <FormBadge player={row.original} variant="score" />,
-      },
-      { id: 'nationality', accessorKey: 'nationality', header: t('colNation') },
+      { id: 'starts', accessorFn: (player) => player.stats.starts, header: t('startsLabel'), sortDescFirst: true },
+      { id: 'nationality', accessorFn: (player) => countryName(player.nationality, locale), header: t('colNation') },
     ],
-    [t],
+    [locale, t],
   )
 
   const table = useReactTable({
-    data: players,
+    data: shown,
     columns,
     state: { sorting, globalFilter },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    globalFilterFn: 'includesString',
+    globalFilterFn: (row, _column, value: string) => row.original.name.toLowerCase().includes(value.trim().toLowerCase()) || countryName(row.original.nationality, locale).toLowerCase().includes(value.trim().toLowerCase()),
   })
   const rows = table.getRowModel().rows
 
@@ -142,6 +149,23 @@ export function SquadTable({ players }: { players: Player[] }) {
           placeholder={t('squadSearchPlaceholder')}
           className="h-11 w-full rounded-md border bg-background pl-9 pr-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
         />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label={t('filterByPosition')} value={position} onChange={setPosition} options={POSITIONS.map((code) => [code, code === 'all' ? t('allPositions') : t(positionGroupKey[code])] as const)} />
+        {isDesktop ? null : (
+          <select
+            aria-label={t('sortBy')}
+            value={sorting[0]?.id ?? 'number'}
+            onChange={(event) => setSorting([{ id: event.target.value, desc: ['apps', 'goals', 'assists'].includes(event.target.value) }])}
+            className="h-11 rounded-full border border-border/60 bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {MOBILE_SORTS.map(([id, label]) => (
+              <option key={id} value={id}>{t(label)}</option>
+            ))}
+          </select>
+        )}
+        <p role="status" className="ml-auto text-sm text-muted-foreground">{t('playersCount', { count: rows.length })}</p>
       </div>
 
       {rows.length === 0 ? (

@@ -59,6 +59,13 @@
     --zone-uecl: 160 60% 42%;
     --zone-rel: 0 80% 58%;
 
+    /* Lines of up to five clubs; fixed order, checked for colour blindness on the card surface. */
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #00b894;
+    --chart-4: #f2a600;
+    --chart-5: #ee7fac;
+
     /* World Cup host-nation accents. */
     --wc-host-usa: 213 70% 46%;
     --wc-host-canada: 0 72% 50%;
@@ -67,6 +74,11 @@
 
   .dark {
     --background: 221 44% 8%;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
     --foreground: 214 33% 96%;
     --card: 220 31% 11%;
     --card-foreground: 214 33% 96%;

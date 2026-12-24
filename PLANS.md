@@ -22,7 +22,7 @@ The active plan is [`docs/plans/21-matchday-upgrade.md`](docs/plans/21-matchday-
 
 | Plan | Status | Description |
 |------|--------|-------------|
-| [`docs/plans/21-matchday-upgrade.md`](docs/plans/21-matchday-upgrade.md) | active (phases 1–3 of 8 done, phase 4 started; [handoff](docs/handoff/2026-12-23-phase-4-match-center.md)) | Correct fixtures and zones, live freshness, today page, match centre, interactive table, European cups |
+| [`docs/plans/21-matchday-upgrade.md`](docs/plans/21-matchday-upgrade.md) | active (phases 1–7 of 8 done; phase 8 done except hosting and live checks) | Correct fixtures and zones, live freshness, today page, match centre, interactive table, European cups |
 | [`docs/plans/20-data-correctness-and-release.md`](docs/plans/20-data-correctness-and-release.md) | completed (2026-10-23) | Data correctness, API efficiency, Node + PHP proxy, Hostinger deploy, performance, i18n, SEO, tests, docs (successor of plan 19) |
 
 ## Completed Plans

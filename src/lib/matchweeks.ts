@@ -1,9 +1,11 @@
-import type { Match } from '@/services/types'
+import type { CupStage, Match } from '@/services/types'
 
 export interface Matchweek {
   id: string
   /** Official number; undefined when the round is only a cluster of dates. */
   matchday?: number
+  /** Knockout round of a cup. */
+  stage?: CupStage
   /** First and last kick-off of the round's main block (postponed games excluded). */
   start: string
   end: string

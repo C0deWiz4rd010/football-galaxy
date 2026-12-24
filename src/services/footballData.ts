@@ -7,6 +7,7 @@
  * and OpenLigaDB for the Bundesliga table. The app is live-only: when every
  * source fails the promise rejects and the UI shows an honest error state.
  */
+import { pairClubs } from '@/lib/clubMatching'
 import { leagues } from '@/lib/leagues'
 import { currentMatchdayFromTable, currentSeasonId, seasonInfo } from '@/lib/season'
 
@@ -92,7 +93,20 @@ export function getLeagueSummary(params: FootballQueryParams = {}): Promise<Leag
 /** All league matches this season (results from every club schedule + live window). */
 export function getMatches(params: FootballQueryParams = {}): Promise<Match[]> {
   const leagueId = requireLeague(params.leagueId)
-  return cascade([() => espn.getMatches(leagueId), () => fdOrg.getMatches(params)])
+  return cascade([() => espn.getMatches(leagueId), () => getFootballDataOrgMatches(leagueId, params)])
+}
+
+/** Pages and favourites know clubs by their ESPN id, so the fallback has to speak it too. */
+async function getFootballDataOrgMatches(leagueId: LeagueId, params: FootballQueryParams): Promise<Match[]> {
+  const [matches, teams] = await Promise.all([
+    fdOrg.getMatches(params),
+    // Without ESPN altogether the table comes from the same source and the ids fit as they are.
+    espn.getLeagueSummary(leagueId).then((summary) => summary.teams, () => []),
+  ])
+  const clubs = new Map(matches.flatMap((match) => [match.homeTeam, match.awayTeam]).map((team) => [team.id, { id: team.id, names: [team.name] }]))
+  const { pairs } = pairClubs(teams.map((team) => ({ team, names: [team.name] })), [...clubs.values()])
+  const teamOf = new Map(pairs.map(({ left, right }) => [right.id, left.team]))
+  return matches.map((match) => ({ ...match, homeTeam: teamOf.get(match.homeTeam.id) ?? match.homeTeam, awayTeam: teamOf.get(match.awayTeam.id) ?? match.awayTeam }))
 }
 
 /** Matchday numbers for `withMatchdays`; only football-data.org has them for all five leagues. */

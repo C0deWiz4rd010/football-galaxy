@@ -11,6 +11,11 @@ export function currentLocaleTag(): string {
   return lang === 'en' ? 'en-GB' : 'de-DE'
 }
 
+/** A number in the UI language with fixed decimals: "2,43" / "2.43". */
+export function formatNumber(value: number, digits = 0): string {
+  return value.toLocaleString(currentLocaleTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 const formatters = new Map<string, Intl.DateTimeFormat>()
 
 function dateFormatter(options: Intl.DateTimeFormatOptions) {

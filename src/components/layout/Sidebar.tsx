@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router-dom'
 
 import { exploreNav, toolsNav, worldCupNav } from '@/app/navigation'
 import { useLocale } from '@/contexts/LocaleContext'
+import { cups } from '@/lib/competitions'
 import { leagueCountryKey, leagues } from '@/lib/leagues'
 import { cn } from '@/lib/utils'
 import { BrandLogo } from '@/shared/ui/brand-logo'
@@ -45,12 +46,20 @@ export function Sidebar() {
         <SectionLabel>{t('leagues')}</SectionLabel>
         <div className="space-y-0.5 px-3">
           {leagues.map((league) => (
-            <NavLink key={league.id} to={`/${league.id}`} className={({ isActive }) => navLinkClass(undefined, isActive, 'py-1.5')}>
-              <img src={league.logo} alt="" width={32} height={32} decoding="async" className="h-8 w-8 shrink-0 rounded-sm bg-white/90 object-contain p-1" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{league.name}</span>
-                <span className="block truncate text-2xs text-muted-foreground">{t(leagueCountryKey[league.id])}</span>
-              </span>
+            <NavLink key={league.id} to={`/${league.id}`} className={({ isActive }) => navLinkClass(undefined, isActive, 'min-h-10 py-1')}>
+              <img src={league.logo} alt="" width={28} height={28} decoding="async" className="size-7 shrink-0 rounded-sm bg-white/90 object-contain p-0.5" />
+              <span className="min-w-0 flex-1 truncate">{league.name}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">{t(leagueCountryKey[league.id])}</span>
+            </NavLink>
+          ))}
+        </div>
+
+        <SectionLabel>{t('europeanCups')}</SectionLabel>
+        <div className="grid grid-cols-3 gap-1 px-3">
+          {cups.map((cup) => (
+            <NavLink key={cup.id} to={`/${cup.id}`} aria-label={cup.name} title={cup.name} className={({ isActive }) => navLinkClass(undefined, isActive, 'min-h-10 gap-1.5 px-1.5 py-1')}>
+              <img src={cup.logo} alt="" width={28} height={28} decoding="async" className="size-7 shrink-0 rounded-sm bg-white/90 object-contain p-0.5" />
+              <span className="text-xs">{cup.abbreviation}</span>
             </NavLink>
           ))}
         </div>

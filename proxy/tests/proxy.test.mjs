@@ -46,6 +46,18 @@ describe('live-data proxy contract', () => {
     assert.equal(ttl('/apis/site/v2/sports/soccer/eng.1/summary?event=401879202'), 10)
   })
 
+  it('keeps finished seasons for a day and a player\'s matches for minutes', () => {
+    const ttl = (host, path) => rules.ttl.find((rule) => rule.host === host && new RegExp(rule.path).test(path))?.seconds
+    const web = '/apis/v2/sports/soccer/ger.1/standings'
+    assert.equal(ttl('site.web.api.espn.com', web), 60)
+    assert.equal(ttl('site.web.api.espn.com', web + '?season=2025'), 86400)
+    assert.equal(ttl('site.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?season=2025'), 86400)
+    assert.equal(ttl('site.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?fixture=true'), 600)
+    assert.equal(ttl('site.web.api.espn.com', '/apis/common/v3/sports/soccer/ger.1/athletes/1/gamelog'), 600)
+    assert.equal(ttl('site.web.api.espn.com', '/apis/common/v3/sports/soccer/ger.1/athletes/1'), 21600)
+    assert.equal(ttl('sports.core.api.espn.com', '/v2/sports/soccer/leagues/ger.1/events/1/competitions/1/competitors/132/roster/9'), 600)
+  })
+
   it('validates the target', async () => {
     assert.equal((await call('?target=')).status, 400)
     assert.equal((await call(target('not a url'))).status, 400)
@@ -55,6 +67,10 @@ describe('live-data proxy contract', () => {
     assert.equal((await call(target('https://user:pw@site.api.espn.com/x'))).status, 403)
     // Allowed host, but outside the paths the app uses.
     assert.equal((await call(target('https://site.api.espn.com/apis/other/endpoint'))).status, 403)
+    // Dot segments must not lead out of the allowed prefix.
+    assert.equal((await call(target('https://api.football-data.org/v4/../v2/competitions'))).status, 403)
+    assert.equal((await call(target('https://api.football-data.org/v4/%2e%2e/v2/competitions'))).status, 403)
+    assert.equal((await call(target('https://api.football-data.org/v4/..%2fv2/competitions'))).status, 403)
   })
 
   it('returns errors as short JSON without upstream details', async () => {

@@ -154,7 +154,9 @@ async function handle(request, response) {
   if (parsed.protocol !== 'https:' || !HOSTS.has(parsed.hostname) || parsed.username || parsed.password || parsed.port) {
     return sendError(response, 403, 'Target host is not allowed.', cors)
   }
-  if (!(rules.pathPrefixes[parsed.hostname] ?? []).some((prefix) => parsed.pathname.startsWith(prefix))) {
+  // URL() resolves plain dot segments; with an encoded slash ("..%2f") they would survive.
+  const decodedPath = parsed.pathname.replace(/%(2e|2f|5c)/gi, (code) => decodeURIComponent(code))
+  if (/(^|[/\\])\.{1,2}([/\\]|$)/.test(decodedPath) || !(rules.pathPrefixes[parsed.hostname] ?? []).some((prefix) => parsed.pathname.startsWith(prefix))) {
     return sendError(response, 403, 'Target path is not allowed.', cors)
   }
   // The fragment never reaches the upstream, so it must not split the cache either.

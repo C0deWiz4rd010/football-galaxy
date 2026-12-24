@@ -5,11 +5,14 @@ import { Link } from 'react-router-dom'
 import { calledOffKey, kickoffLabel } from '@/components/league/matchLabels'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
-import type { FavoriteEntry } from '@/contexts/FavoritesContext'
+import type { FavoriteEntry, FollowedMatch } from '@/contexts/FavoritesContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useMatches } from '@/hooks/queries/football'
+import { useDayScores } from '@/hooks/queries/scores'
 import { useFavorites } from '@/hooks/useFavorites'
-import { getLeague } from '@/lib/leagues'
+import { isCupId } from '@/lib/competitions'
+import { getLeague, isLeagueId } from '@/lib/leagues'
+import { matchPath } from '@/lib/matchPath'
 import { localDayKey } from '@/lib/matches'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 
@@ -34,11 +37,13 @@ export function PlayerRow({ entry, index, total, onMove }: { entry: FavoriteEntr
   )
 }
 
-export function MatchRow({ entry }: { entry: FavoriteEntry & { utcDate: string } }) {
+export function MatchRow({ entry }: { entry: FollowedMatch & { utcDate: string } }) {
   const { t } = useLocale()
   const { syncMatch } = useFavorites()
-  const { data: matches } = useMatches(entry.leagueId)
-  const match = matches?.find((item) => item.id === entry.id)
+  const { data: matches } = useMatches(isLeagueId(entry.leagueId) ? entry.leagueId : undefined)
+  // One day instead of a whole cup season; a cup match hardly ever moves to another day.
+  const { data: cupDay } = useDayScores(isCupId(entry.leagueId) ? entry.leagueId : undefined, localDayKey(entry.utcDate))
+  const match = (matches ?? cupDay?.matches)?.find((item) => item.id === entry.id)
   useEffect(() => {
     if (match) syncMatch(match)
   }, [match, syncMatch])
@@ -48,7 +53,7 @@ export function MatchRow({ entry }: { entry: FavoriteEntry & { utcDate: string }
   const running = match?.status === 'LIVE'
   return (
     <li className="flex items-center gap-1 py-2">
-      <Link to={`/?date=${localDayKey(utcDate)}`} className={linkClass}>
+      <Link to={matchPath(entry) ?? `/?date=${localDayKey(utcDate)}`} className={linkClass}>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-semibold leading-tight">{entry.name}</span>
           <span className="block text-xs text-muted-foreground">

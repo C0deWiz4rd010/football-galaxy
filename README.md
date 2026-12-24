@@ -11,10 +11,15 @@ retry action.
 ## Features
 
 - League dashboards with standings, per-league table zones (CL/EL/ECL, relegation play-off,
-  relegation), form, top scorers/assists and matchweek results
-- Team pages (squad, results, charts, stadium/coach metadata) and coach pages
-- Player pages (stats per appearance, percentiles, form score, portraits)
-- Players and teams explorer, command-palette search, player comparison
+  relegation), form, top scorers/assists and matchweek results; home/away and form tables,
+  a season replay and a table calculator that can be shared by link
+- Match centre for every match: timeline, line-ups, statistics, effect on the table, `.ics` export
+- Champions, Europa and Conference League: matches, league phase and knockout bracket
+- Team pages (next match, squad, results, home/away record, comparison with last season, charts)
+  and coach pages
+- Player pages (match log, form from the last five appearances with its formula, percentiles)
+- Comparison of up to four players or clubs, across leagues, shareable by link
+- Players and teams explorer, command-palette search
 - Today page (`/`): every match of the day across all five leagues with day picker, live filter,
   scorers, goal highlight and the next match day on days without matches
 - Favorites (`/favorites`): follow clubs, players and matches with the star; next match, last
@@ -26,7 +31,7 @@ retry action.
   teams and match details
 - Galaxy Map (`/galaxy`): progression mode over the five league regions; progress is stored in
   `localStorage` under `football-galaxy-map-progress`
-- German and English UI, light/dark themes and colour palettes, installable (web manifest)
+- German and English UI, system/light/dark mode, compact view and colour palettes, installable (web manifest)
 
 ## Data sources
 
@@ -125,11 +130,12 @@ the Node + PHP proxy contract tests.
 src/
   app/          router, route meta table, providers, query client
   assets/       flags, league logos
-  components/   layout, league, team, player, charts, settings, shared, ui
+  components/   layout, today, league, match, cup, team, player, compare, favorites, charts,
+                settings, shared, ui
   contexts/     data source, favourites, locale, palette
   features/     galaxy-map, world-cup
   hooks/        hooks incl. queries/ (TanStack Query hooks)
-  i18n/         de.ts (source of truth), en.ts, catalog test
+  i18n/         de.ts (source of truth), en.ts (loaded on demand), catalogs.ts, catalog test
   lib/          leagues, season, table zones, percentiles, ratings, data invariants, …
   pages/        page components incl. world-cup/
   services/     footballData.ts (cascade), espn/, footballDataOrg.ts, openLigaDb/,
@@ -146,6 +152,6 @@ docs/           plans/, design-system.md, deploy-hostinger.md, memory.md, qa/, �
 ## Documentation
 
 - Plans: [`docs/plans/README.md`](docs/plans/README.md) — active plan:
-  [`20-data-correctness-and-release.md`](docs/plans/20-data-correctness-and-release.md)
+  [`21-matchday-upgrade.md`](docs/plans/21-matchday-upgrade.md)
 - Design system: [`docs/design-system.md`](docs/design-system.md)
 - Agent instructions: [`AGENTS.md`](AGENTS.md)

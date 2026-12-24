@@ -1,4 +1,4 @@
-import type { LeagueId } from './types'
+import type { CompetitionId, CupId, LeagueId } from './types'
 import type { WorldCupQueryName, WorldCupQueryParams } from './worldCup/types'
 
 /**
@@ -18,10 +18,21 @@ export const queryKeys = {
       [...queryKeys.football.league(leagueId, season), 'squad', teamId] as const,
     player: (leagueId: LeagueId | undefined, season: string, playerId: string | undefined) =>
       [...queryKeys.football.league(leagueId, season), 'player', playerId] as const,
+    playerLog: (leagueId: LeagueId | undefined, season: string, playerId: string | undefined) =>
+      [...queryKeys.football.league(leagueId, season), 'player-log', playerId] as const,
   },
   /** `day` is a local calendar day (`YYYY-MM-DD`) or 'latest'. */
-  scores: (leagueId: LeagueId | undefined, day: string) => ['scores', leagueId, day] as const,
-  match: (leagueId: LeagueId | undefined, matchId: string | undefined) => ['match', leagueId, matchId] as const,
+  scores: (leagueId: CompetitionId | undefined, day: string) => ['scores', leagueId, day] as const,
+  match: (leagueId: CompetitionId | undefined, matchId: string | undefined) => ['match', leagueId, matchId] as const,
+  cup: {
+    table: (cupId: CupId | undefined, season: string) => ['cup', cupId, season, 'table'] as const,
+    matches: (cupId: CupId | undefined, season: string) => ['cup', cupId, season, 'matches'] as const,
+    club: (cupId: CupId | undefined, season: string, clubId: string | undefined) => ['cup', cupId, season, 'club', clubId] as const,
+  },
+  /** Outside the league's keys: a refresh cannot change a finished season. */
+  previousSeason: (leagueId: LeagueId | undefined, season: string, teamId: string | undefined) => ['previous-season', leagueId, season, teamId] as const,
+  /** Ids of a league's clubs. */
+  leagueClubs: (leagueId: LeagueId, season: string) => ['league-clubs', leagueId, season] as const,
   worldCup: (name: WorldCupQueryName, params: WorldCupQueryParams = {}) => ['world-cup-2026', name, params] as const,
   search: (query: string) => ['search', query] as const,
   proxyHealth: (url: string | null) => ['proxy-health', url] as const,

@@ -44,14 +44,6 @@ const ScorersItem = memo(function ScorersItem({
           className="h-11 w-11 rounded-full object-cover"
           loading="lazy"
         />
-        <span className="absolute -bottom-1 -right-1 rounded-full bg-background p-0.5">
-          <img
-            src={item.player.flag}
-            alt={`${item.player.nationality} flag`}
-            className="h-4 w-5 rounded-sm object-cover"
-            loading="lazy"
-          />
-        </span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
@@ -132,7 +124,7 @@ export function TopScorersCard({
                 <ScorersItem
                   item={item}
                   value={type === 'goals' ? item.goals : item.assists}
-                  label={type}
+                  label={t(type === 'goals' ? 'goals' : 'assists')}
                 />
               )}
               <FavoriteStar

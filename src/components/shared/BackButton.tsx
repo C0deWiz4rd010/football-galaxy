@@ -31,8 +31,8 @@ export function BackButton({
   const navigate = useNavigate()
   const { t } = useLocale()
   const goBack = () => {
-    if (canGoBack()) navigate(-1)
-    else navigate(fallbackTo)
+    if (canGoBack()) void navigate(-1)
+    else void navigate(fallbackTo)
   }
 
   if (variant === 'icon') {

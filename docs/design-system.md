@@ -111,7 +111,7 @@ shape = league median or second player).
 
 Two independent dimensions:
 
-- **Mode** — `light` / `dark`, owned by `next-themes` via the `.dark` class.
+- **Mode** — `system` (default) / `light` / `dark`, owned by `next-themes` via the `.dark` class.
 - **Palette** — the brand accent family, owned by a `data-palette` attribute on
   `<html>` (`PaletteContext`, persisted to `localStorage`).
 
@@ -133,7 +133,12 @@ so every palette keeps the same calm structure.
 
 Users pick palette + mode in **Settings** (`/settings`) via the visual
 `ThemePicker`. The header keeps a quick light/dark toggle. Defaults: Galaxy /
-dark.
+system.
+
+**View** — `comfortable` / `compact` (`lib/density.ts`, `data-density` on `<html>`).
+Compact scales Tailwind padding, margin, gap and space of steps 3–8 by
+`--fg-density`; sizes and font sizes stay. Lower rows use the `compact:` variant,
+which only applies with a mouse, so touch targets keep their 44px.
 
 ---
 
@@ -225,6 +230,20 @@ All fixed panels respect `env(safe-area-inset-*)`.
   numerals and aligned numeric columns.
 - **Tabs / section nav** — horizontal scroll on mobile (`overflow-x-auto`,
   hidden scrollbar), active underline/fill, ≥44px targets.
+- **Match rows** — the whole row opens the match through `MatchLink`; clubs use
+  `TeamCrest`. Scores always read home:away. Lists of matches are rows with
+  dividers, never cards inside a card.
+- **Tabs on pages** — full width and evenly split on phones (`flex-1 px-1.5`),
+  not scrolled; every tab is 44px high and lives in the URL.
+- **`Segmented`** — two to four views of the same data. **`CompactTable`** —
+  small tables beside the main one.
+- **`CompareTable`** — up to four columns; the label stands above its row, the
+  better value is filled and named for screen readers. No marking where a
+  comparison would mislead (positions of different leagues).
+- **`DetailSkeleton`** — club and player pages, also while the route loads.
+- **Cup pages** (`components/cup/`) — `CupTable` with zones, `KnockoutBoard` with
+  ties, aggregate score and penalties.
+- **Numbers** — decimals through `formatNumber`, countries through `countryName`.
 - **States** — loading skeletons match final layout; empty = dashed border +
   guidance; error = message + retry.
 

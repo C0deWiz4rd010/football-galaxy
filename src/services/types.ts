@@ -1,21 +1,33 @@
 export type LeagueId = 'premier-league' | 'bundesliga' | 'la-liga' | 'serie-a' | 'ligue-1'
+export type CupId = 'champions-league' | 'europa-league' | 'conference-league'
+/** Where a match belongs: a league with its own table and clubs, or a European cup across leagues. */
+export type CompetitionId = LeagueId | CupId
 
 /** Table zones; European places can shift until the domestic cups are decided. */
 export type Zone = 'ucl' | 'ucl-q' | 'uel' | 'uecl' | 'playoff' | 'rel'
 
 export type ResultCode = 'W' | 'D' | 'L'
 
-export interface League {
-  id: LeagueId
+/** What every view needs to name a competition. */
+export interface Competition {
+  id: CompetitionId
   name: string
+  abbreviation: string
+  color: string
+  logo: string
+}
+
+export interface Cup extends Competition {
+  id: CupId
+}
+
+export interface League extends Competition {
+  id: LeagueId
   country: string
   apiCode: string
-  abbreviation: string
   theSportsDbLeagueId: string
   theSportsDbLeagueName: string
-  color: string
   accentClass: string
-  logo: string
 }
 
 export interface Season {
@@ -38,9 +50,30 @@ export interface MatchEvent {
   goalKind?: 'own' | 'penalty'
 }
 
+export type CupStage = 'league-phase' | 'knockout-round-playoffs' | 'round-of-16' | 'quarterfinals' | 'semifinals' | 'final'
+
+/** Home and away value of a match. */
+export interface ScorePair {
+  home: number
+  away: number
+}
+
+/** What a match of a European cup has beyond a league match. */
+export interface CupRound {
+  /** Absent when the feed names a round this app does not know. */
+  stage?: CupStage
+  /** First or second leg of a tie; absent in the league phase and the final. */
+  leg?: 1 | 2
+  /** Goals of both legs, this match included; the feed adds them in the second leg. */
+  aggregate?: ScorePair
+}
+
 export interface Match {
   id: string
-  leagueId: LeagueId
+  /** The league or the European cup. */
+  leagueId: CompetitionId
+  /** Set for matches of a European cup. */
+  cup?: CupRound
   season: string
   matchday: number
   utcDate: string
@@ -52,10 +85,12 @@ export interface Match {
   minute?: string
   /** Set with POSTPONED when the feed names the reason. */
   calledOff?: 'postponed' | 'cancelled' | 'abandoned'
-  homeTeam: Team
-  awayTeam: Team
+  homeTeam: Club
+  awayTeam: Club
   homeScore?: number
   awayScore?: number
+  /** Goals of the penalty shoot-out, which do not count in the score. */
+  shootout?: ScorePair
   venue?: string
   events: MatchEvent[]
 }
@@ -69,6 +104,8 @@ export type TimelineKind =
   | 'substitution'
   | 'halftime'
   | 'second-half'
+  | 'extra-time'
+  | 'shootout'
   | 'full-time'
 
 export interface PersonRef {
@@ -132,8 +169,8 @@ export interface Meeting {
   utcDate: string
   /** As named by the feed, e.g. "2025-26 German Bundesliga". */
   competition?: string
-  homeTeam: Team
-  awayTeam: Team
+  homeTeam: Club
+  awayTeam: Club
   homeScore: number
   awayScore: number
 }
@@ -199,17 +236,56 @@ export interface Player {
   stats: PlayerStats
 }
 
+/** One league match a player really took part in, from the side of the player's club. */
+export interface PlayerMatch {
+  matchId: string
+  utcDate: string
+  isHome: boolean
+  opponent: Team
+  goalsFor: number
+  goalsAgainst: number
+  goals: number
+  assists: number
+  yellowCards: number
+  redCards: number
+  /** Outfield players only. */
+  shots?: number
+  shotsOnTarget?: number
+  /** Goalkeepers only. */
+  saves?: number
+}
+
+export interface PlayerLog {
+  /** Latest first. */
+  matches: PlayerMatch[]
+  fetchedAt: number
+  servedStale: boolean
+}
+
+/** A club's league season before the current one. */
+export interface PreviousSeason {
+  /** "2025/26" */
+  label: string
+  position: number
+  played: number
+  points: number
+  /** Every result from the club's side, oldest first. */
+  results: Array<{ goalsFor: number; goalsAgainst: number }>
+}
+
 export interface Squad {
   teamId: string
   fetchedAt?: number
   players: Player[]
 }
 
-export interface Team {
+/** A club as a match shows it. */
+export interface Club {
   id: string
   espnId?: string
   theSportsDbId?: string
-  leagueId: LeagueId
+  /** The league whose pages the club has; absent for clubs outside the five leagues. */
+  leagueId?: LeagueId
   name: string
   shortName: string
   crest: string
@@ -226,11 +302,42 @@ export interface Team {
   secondaryColor?: string
 }
 
+/** A club of one of the five leagues, with its own page. */
+export interface Team extends Club {
+  leagueId: LeagueId
+}
+
+/** League phase: straight to the round of 16, play-off seeds, other play-off places, out. */
+export type CupZone = 'last16' | 'seeded' | 'unseeded' | 'out'
+
+export interface CupStanding {
+  position: number
+  club: Club
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  goalsFor: number
+  goalsAgainst: number
+  goalDifference: number
+  points: number
+  zone?: CupZone
+}
+
+export interface CupTable {
+  standings: CupStanding[]
+  /** When the table left the provider (epoch ms). */
+  fetchedAt: number
+  servedStale: boolean
+}
+
 export interface FormResult {
   result: ResultCode
   opponent: string
   score: string
   date: string
+  /** Set when the result comes from a match of the season list. */
+  matchId?: string
 }
 
 export interface Standing {

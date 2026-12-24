@@ -1,6 +1,6 @@
 # 21 – Matchday-Upgrade: richtige Daten, live, interaktiv
 
-Status: aktiv, Phasen 1 bis 3 abgeschlossen, Phase 4 begonnen (nur Schritt M) · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
+Status: aktiv, Phasen 1 bis 7 abgeschlossen, Phase 8 bis auf Hosting und Live-Prüfungen fertig · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
 
 ## Context
 
@@ -284,8 +284,74 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Startlast nach dem Umbau noch nicht gegen das Ziel von 150 KB gemessen → Phase 8, Schritt Y.
 - Bei neuem Verbindungsaufbau zu ESPN dauerte ein Tag teils rund 4 Sek., danach etwa 0,5 Sek.
 
-### Phase 4 – Match-Center (23.12.2026): begonnen, pausiert
+### Phase 4 – Match-Center (24.12.2026): abgeschlossen
 
-- **M** Datenschicht für ein einzelnes Spiel: `services/espn/match.ts`, `hooks/queries/match.ts`, `lib/{formation,tableImpact,matchPath}.ts`, Route und Proxy-Regel. Die Seite selbst ist noch ein Platzhalter, nichts verlinkt dorthin.
+- **M** Datenschicht für ein einzelnes Spiel: `services/espn/match.ts`, `hooks/queries/match.ts`, `lib/{formation,tableImpact,matchPath}.ts`, Route und Proxy-Regel.
+- **N** `pages/MatchDetail.tsx` und `components/match/`: Kopf mit Stand, Minute, Torschützen, Ort und Zuschauern, beim Scrollen kompakt sichtbar. Tabs Verlauf, Aufstellung (Spielfeld mit Formation und Wechseln), Statistik (Vergleichsbalken) und Tabelle.
+- **O** Vor dem Spiel Countdown, Form und bisherige Duelle; während des Spiels gleiten Ereignisse ein und Tore werden angesagt; danach Endstand und Auswirkung auf die Tabelle. Fehlende Bereiche sagen das.
+- **P** Jede Spielzeile führt über `MatchLink` zum Spiel. „Spiel des Tages“ nach Regeln (`lib/featuredMatch.ts`), Spiel teilen und als `.ics` speichern (`lib/calendar.ts`).
 
-**Offen:** Schritte N, O und P. Alle Einzelheiten, Stolperstellen und ein Prompt für die nächste Session stehen in der [Übergabe](../handoff/2026-12-23-phase-4-match-center.md).
+**Abweichung vom Plan:** `react-router-dom` ist auf Version 7 angehoben, weil `npm audit` Lücken in Version 6 meldete.
+
+**Geprüft:** Lint, Typprüfung, Tests, Proxy-Vertragstest, Build. Browser mit echten beendeten und kommenden Spielen bei 375, 768 und 1440 px, hell und dunkel, DE und EN. **Simuliertes** laufendes Spiel: Tor nach rund 11 Sek. sichtbar und angesagt.
+
+**Offen:** echtes laufendes Spiel (ab 26.12.2026), `verify:data` (siehe Phase 5).
+
+### Phase 5 – Liga-Dashboard interaktiv (24.12.2026): abgeschlossen
+
+- **Q** Tabs Übersicht, Spiele, Tabelle, Statistik. Umschalter Gesamt, Heim, Auswärts, Letzte 5, Hin- und Rückrunde (`lib/tableScopes.ts`). Zeilen klappen auf (letzte fünf, nächste drei Spiele), Form-Punkte führen zum Spiel. Die doppelten Kennzahl-Kacheln sind entfallen.
+- **R** Saison-Zeitreise (`lib/seasonJourney.ts`): Regler, Abspielen, Pfeiltasten, Platzierungsverlauf mit bis zu fünf Klubs. Nachholspiele zählen ab ihrem echten Datum.
+- **S** Tabellenrechner (`lib/simulation.ts`): Schnellwahl oder genaues Ergebnis, „Was braucht mein Klub?“ nur rechnerisch, lokal gespeichert und per Link teilbar.
+
+**Mitbehoben:** Die Formtabelle war nicht nach Formpunkten sortiert, die Torjägerliste zeigte kaputte Flaggen.
+
+**Geprüft:** Lint, Typprüfung, 279 Tests, Proxy-Vertragstest, Build (Startlast rund 148 KB gzip). Browser: alle Ansichten bei 375, 768 und 1440 px in Stichproben, hell und dunkel, DE und EN, ohne seitliches Scrollen.
+
+**Offen:**
+- `verify:data` lief nicht durch: football-data.org antwortet ohne API-Schlüssel mit 403 und 429, und in dieser Kopie des Projekts gibt es keinen Schlüssel. Vor dem Release nachholen.
+- Hin- und Rückrunde sowie Spieltagsnummern brauchen denselben Schlüssel. Ohne ihn blendet die App diese Umschalter aus; im Browser sind sie deshalb nicht geprüft, nur in Tests.
+
+### Phase 6 – Europapokal (24.12.2026): abgeschlossen
+
+- **T** `Competition` steht neben `LeagueId`: Ein Spiel gehört zu einer Liga oder einem Pokal (`CompetitionId`), `getLeague` nimmt nur echte Ligen an. Katalog in `lib/competitions.ts`, Laden in `services/espn/cups.ts`, Logik in `lib/cups.ts`, Abfragen in `hooks/queries/cups.ts`. Klubs ohne Liga (`Club.leagueId` fehlt) sind nirgends verlinkt.
+- **U** Seite je Wettbewerb (`pages/CupPage.tsx`, `components/cup/`): Spiele nach Spieltag und Runde, Ligaphase mit Zonen, K.-o.-Baum mit Hin- und Rückspiel, Gesamtstand und Elfmeterschießen. Europapokalspiele auf Heute-, Team- und Favoritenseite und im Match-Center (mit Verlängerung). Die Ligaform enthält sie nicht.
+
+**Abweichungen vom Plan:**
+- Der Feed kennt keine Spieltagsnummern im Pokal. Sie werden gezählt: Jeder Klub spielt je Spieltag genau einmal. Für 2025/26 ergibt das 8 Spieltage mit je 18 Spielen.
+- Die Tabelle der Ligaphase wird während der Spiele nicht mitgerechnet, sondern nach dem Abpfiff jede Minute neu geladen, bis das Ergebnis enthalten ist.
+- Die Seitenleiste ist dichter, damit der Europapokal ohne Scrollen sichtbar ist.
+
+**Geprüft:** Lint, Typprüfung, 295 Tests, Proxy-Vertragstest, Build (Startlast rund 149 KB gzip). Logik gegen alle 189 Champions-League-Spiele 2025/26. Browser mit echten Daten bei 375, 768 und 1440 px, hell und dunkel, Stichprobe EN. K.-o.-Baum mit den Spielen der Vorsaison. **Simuliertes** laufendes Rückspiel: Tor nach rund 15 Sek. sichtbar und angesagt, Gesamtstand mitgezählt.
+
+**Offen:** echte Pokalspiele (ab 19.01.2027) und die K.-o.-Paarungen dieser Saison, sobald sie im Feed stehen.
+
+### Phase 7 – Klubs und Spieler (24.12.2026): abgeschlossen
+
+- **V** Teamseite: nächstes Spiel (auch Europapokal) mit Countdown, Heim- und Auswärtsbilanz, Vergleich mit der Vorsaison, Platzierungsverlauf, Kader mit Positionsfilter und Sortierung auch am Handy.
+- **W** Spielerseite: Liste „Spiel für Spiel“ und Form aus den letzten fünf Einsätzen. Die Formel steht in `lib/playerForm.ts` und auf der Seite. Torhüter sehen Paraden, Spiele zu null und Siege statt Tore und Radar.
+- Vergleich für bis zu vier Spieler oder Klubs, auch aus verschiedenen Ligen, per Link teilbar. Spieler-Explorer mit Klub- und Einsatzfilter, Karten oder Liste.
+
+**Abweichungen vom Plan:**
+- Das Spielprotokoll des Feeds nennt auch Spiele auf der Bank. Zeilen ohne jede Aktion prüft die App deshalb gegen den Aufstellungseintrag; dafür ist `sports.core.api.espn.com` neu im Proxy erlaubt. Stichprobe (Bayern, Manchester City): 53 von 59 Spielern stimmen genau mit den Saisoneinsätzen überein, bei 6 hat der Feed Lücken.
+- Der Vorsaisonvergleich zählt nach gleich vielen Spielen, nicht gegen den Endstand.
+- Die Form steht nicht mehr in der Kaderliste: Sie bräuchte eine Abfrage je Spieler.
+
+### Phase 8 – Feinschliff (24.12.2026): fertig bis auf Hosting und Live-Prüfungen
+
+- **X** Platzhalter in Seitenform auf Team- und Spielerseiten, auch während der Seitencode lädt (Layoutsprung im Test höchstens 0,008). Die Spielerseite zeigt sechs Kennzahlen statt dreier Kachelblöcke; Ergebnislisten sind Zeilen statt Karten in Karten. Modus System, Hell oder Dunkel (Standard: System) und kompakte Ansicht. Knöpfe und Tabs sind mindestens 44 px hoch.
+- **Y** Gespeicherter Cache mit allen fünf Ligen, Pokalen, zwei Klubs und einem Spieler: 1,85 Mio. Zeichen, das Limit liegt bei rund 5 Mio. IndexedDB ist nicht nötig; falls es doch eng wird, fallen die ältesten Einträge weg. Startlast rund 138 KB gzip, weil die englischen Texte erst bei Bedarf laden.
+- **Mitbehoben:** unlesbarer Vergleichen-Knopf auf der Klubseite im hellen Modus, leere Avatare bei weißen Klubfarben, englische Ländernamen und Dezimalpunkte im deutschen Text, abgeschnittene Radar-Beschriftung, seitlicher Überlauf im Spieler-Explorer.
+
+**Code-Review:** 15 Funde, alle behoben. Die wichtigsten:
+- Der PHP-Proxy ließ sich mit `..` im Pfad aus den erlaubten Pfaden herausführen. Beide Proxys lehnen das jetzt ab.
+- Nach einem Pokalspiel lädt die Tabelle nach, bis das Ergebnis enthalten ist; nach Mitternacht laden Pokaldaten neu.
+- Ein gestörter Spielplan steht auf der Klubseite als Fehler mit „Erneut versuchen“, nicht als „kein Spiel“.
+- Unlesbare Monate im Feed und fehlende WM-Gruppen gelten als Fehler, statt still zu fehlen. Ersatzspiele von football-data.org tragen die ESPN-Klub-IDs.
+- `deploy.yml` baut GitHub Pages jetzt wie `release.yml` mit Proxy-Adresse und `404.html`.
+
+**Geprüft (Phasen 7 und 8):** Lint, Typprüfung, 320 Tests, Proxy-Vertragstest (Node), Build. Browser mit echten Daten bei 375, 768 und 1440 px, hell und dunkel, Stichproben EN und kompakt.
+
+**Offen:**
+- `verify:data` braucht den football-data.org-Schlüssel (siehe Phase 5).
+- Echte laufende Spiele ab 26.12.2026, echte Pokalspiele ab 19.01.2027.
+- Echtes Handy, Screenreader, Hostinger-Upload mit PHP-Proxy und Lighthouse mobil.

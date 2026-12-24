@@ -14,13 +14,16 @@ import { Header } from '@/components/layout/Header'
 import { MobileTabBar } from '@/components/layout/MobileTabBar'
 import { OfflineBanner } from '@/components/layout/OfflineBanner'
 import { ProxyHealthBanner } from '@/components/layout/ProxyHealthBanner'
+import { PageWrapper } from '@/components/layout/PageWrapper'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { DetailSkeleton } from '@/components/shared/DetailSkeleton'
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toaster } from '@/components/ui/toast'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut'
 import { useLazyDialog } from '@/hooks/useLazyDialog'
+import { cups } from '@/lib/competitions'
 import { lazyWithReload } from '@/lib/lazyWithReload'
 
 import { DocumentMeta } from './documentMeta'
@@ -31,6 +34,7 @@ const ComparePage = lazyWithReload(routeModules.compare)
 const CoachDetailPage = lazyWithReload(routeModules.coach)
 const MatchDetailPage = lazyWithReload(routeModules.match)
 const LeagueDashboardPage = lazyWithReload(routeModules.league)
+const CupPage = lazyWithReload(routeModules.cup)
 const FavoritesPage = lazyWithReload(routeModules.favorites)
 const TodayPage = lazyWithReload(routeModules.today)
 const PlayerDetailPage = lazyWithReload(routeModules.player)
@@ -75,8 +79,10 @@ function usePrefetchOnIntent() {
   }, [queryClient])
 }
 
+/** While the code of a page loads: the shape of the page where it is known, so nothing jumps. */
 function LoadingGrid() {
-  return <LoadingSpinner />
+  const [, league, kind] = useLocation().pathname.split('/')
+  return league && league !== 'world-cup' && (kind === 'team' || kind === 'player') ? <PageWrapper><DetailSkeleton kind={kind} backTo={`/${league}`} /></PageWrapper> : <LoadingSpinner />
 }
 
 function AppLayout() {
@@ -213,6 +219,7 @@ export const router = createBrowserRouter([
         path: 'world-cup-2026/team/:teamId',
         element: <WorldCupTeamDetailPage />,
       },
+      ...cups.map(({ id }) => ({ path: id, element: <CupPage cupId={id} /> })),
       {
         path: ':leagueId',
         element: <LeagueDashboardPage />,

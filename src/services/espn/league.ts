@@ -67,7 +67,7 @@ function optionalStat(entry: EspnStandingEntry, name: string): number | undefine
 }
 
 /** A missing column fails the source (the next one is tried) instead of reading as 0. */
-function statOf(entry: EspnStandingEntry, name: string): number {
+export function statOf(entry: EspnStandingEntry, name: string): number {
   const value = optionalStat(entry, name)
   if (value === undefined) throw new Error(`ESPN table has no "${name}" for ${entry.team?.displayName ?? entry.team?.id ?? 'a club'}.`)
   return value
@@ -131,7 +131,8 @@ async function loadCore(leagueId: LeagueId): Promise<LeagueCore> {
       if (!teamsById.has(standing.team.id)) teamsById.set(standing.team.id, standing.team)
     }
 
-    const fixtures = (eventsResponseSchema.safeParse(scoreboardRaw).data?.events ?? [])
+    const scoreboard = eventsResponseSchema.safeParse(scoreboardRaw)
+    const fixtures = (scoreboard.data?.events ?? [])
       .map((event) => mapEvent(event, leagueId, teamsById, { withEvents: true }))
       .filter((match): match is Match => Boolean(match))
 
@@ -158,7 +159,7 @@ async function loadCore(leagueId: LeagueId): Promise<LeagueCore> {
       servedStale: wasServedStale(urls.standings),
       fetchedAt: fetchedAtOf(urls.standings),
       unavailable: [
-        ...(scoreboardRaw === FAILED ? (['fixtures'] as const) : []),
+        ...(scoreboardRaw === FAILED || !scoreboard.success ? (['fixtures'] as const) : []),
         ...(statisticsRaw === FAILED ? (['leaders'] as const) : []),
       ],
       playerPool: [...playerPool.values()],
@@ -213,7 +214,7 @@ async function loadSeasonMatches(leagueId: LeagueId): Promise<Match[]> {
     const teamsById = teamsMap(core)
     const byId = new Map<string, Match>()
     for (const raw of months) {
-      for (const event of eventsResponseSchema.safeParse(raw).data?.events ?? []) {
+      for (const event of eventsResponseSchema.parse(raw).events ?? []) {
         const match = mapEvent(event, leagueId, teamsById)
         if (match) byId.set(match.id, match)
       }
@@ -253,6 +254,7 @@ export function formFromMatches(matches: Match[], teamId: string): FormResult[] 
         opponent: (home ? match.awayTeam : match.homeTeam).shortName,
         score: `${scored}-${conceded}`,
         date: match.utcDate,
+        matchId: match.id,
       }
     })
 }
@@ -356,7 +358,8 @@ export async function getPlayer(leagueId: LeagueId, playerId: string | undefined
       await fetchLiveJson<unknown>(`${COMMON}/${espnSlugByLeague[leagueId]}/athletes/${espnAthleteId(playerId)}`),
     ).athlete
   } catch (error) {
-    if (error instanceof LiveHttpError && error.status === 404) {
+    // ESPN answers 400 for an athlete it does not know.
+    if (error instanceof LiveHttpError && (error.status === 404 || error.status === 400)) {
       throw new NotFoundError(`Player "${playerId}" not found.`)
     }
     throw error

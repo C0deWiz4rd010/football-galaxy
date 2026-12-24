@@ -3,17 +3,19 @@ import { Link } from 'react-router-dom'
 
 import { ArrowUpDown, Search } from 'lucide-react'
 
+import { PlayerListTable } from '@/components/player/PlayerListTable'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
+import { Segmented } from '@/components/shared/Segmented'
 import { ErrorState } from '@/components/shared/StatusStates'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/contexts/LocaleContext'
 import { Freshness } from '@/components/shared/Freshness'
 import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
-import { useUrlState, useUrlText } from '@/hooks/useUrlState'
+import { useUrlParam, useUrlState, useUrlText } from '@/hooks/useUrlState'
 import { leagues } from '@/lib/leagues'
 import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { League, LeagueId, LeaguePlayer } from '@/services/types'
@@ -24,6 +26,9 @@ const PAGE_SIZE = 48
 const ALL_LEAGUE_IDS = leagues.map((league) => league.id)
 const LEAGUE_FILTERS: readonly (LeagueId | 'all')[] = ['all', ...ALL_LEAGUE_IDS]
 const SORT_KEYS: readonly SortKey[] = ['goals', 'assists', 'contributions', 'appearances']
+
+const VIEWS = ['cards', 'list'] as const
+const MIN_APPEARANCES = ['0', '5', '10', '15'] as const
 
 const sorters: Record<SortKey, (a: LeaguePlayer, b: LeaguePlayer) => number> = {
   goals: (a, b) => b.player.goals - a.player.goals || b.player.assists - a.player.assists,
@@ -81,11 +86,21 @@ export default function PlayersExplorer() {
   const [query, setQuery] = useUrlText('q')
   const deferredQuery = useDeferredValue(query)
   const [sortBy, setSortBy] = useUrlState('sort', SORT_KEYS, 'goals')
+  const [view, setView] = useUrlState('view', VIEWS, 'cards')
+  const [minimum, setMinimum] = useUrlState('min', MIN_APPEARANCES, '0')
+  const [clubId, setClubId] = useUrlParam('club')
   const [visible, setVisible] = useState(PAGE_SIZE)
 
   const leagueIds = useMemo(() => (selectedLeagueId === 'all' ? ALL_LEAGUE_IDS : [selectedLeagueId]), [selectedLeagueId])
   const refresh = useRefreshLeagues(leagueIds)
   const { summaries, isPending, isError, isFetching, failed, fetchedAt, servedStale, refetch } = useLeagueSummaries(leagueIds)
+
+  // Only clubs that have a player here; a club from the address that is not among them filters nothing.
+  const clubs = useMemo(
+    () => [...new Map(summaries.flatMap((summary) => summary.playerPool).map(({ team }) => [team.id, team])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+    [summaries],
+  )
+  const club = clubs.find((team) => team.id === clubId)?.id
 
   const players = useMemo(() => {
     const normalized = deferredQuery.trim().toLowerCase()
@@ -93,10 +108,13 @@ export default function PlayersExplorer() {
       .flatMap((summary) => summary.playerPool)
       .filter(
         ({ player, team }) =>
-          !normalized || player.name.toLowerCase().includes(normalized) || team.name.toLowerCase().includes(normalized),
+          (!club || team.id === club) &&
+          player.appearances >= Number(minimum) &&
+          (!normalized || player.name.toLowerCase().includes(normalized) || team.name.toLowerCase().includes(normalized)),
       )
       .sort(sorters[sortBy])
-  }, [deferredQuery, sortBy, summaries])
+  }, [club, deferredQuery, minimum, sortBy, summaries])
+  const selectClass = 'h-11 max-w-full rounded-full border border-border/60 bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   const leagueById = useMemo(() => new Map(leagues.map((league) => [league.id, league])), [])
 
@@ -137,6 +155,7 @@ export default function PlayersExplorer() {
                 aria-pressed={selectedLeagueId === item.key}
                 onClick={() => {
                   setSelectedLeagueId(item.key)
+                  setClubId(undefined)
                   setVisible(PAGE_SIZE)
                 }}
                 className={`app-pill min-h-11 cursor-pointer px-3 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -147,6 +166,18 @@ export default function PlayersExplorer() {
               </button>
             ),
           )}
+          <select aria-label={t('filterByClub')} value={club ?? ''} onChange={(event) => { setClubId(event.target.value); setVisible(PAGE_SIZE) }} className={selectClass}>
+            <option value="">{t('allClubs')}</option>
+            {clubs.map((team) => (
+              <option key={team.id} value={team.id}>{team.name}</option>
+            ))}
+          </select>
+          <select aria-label={t('minAppearances')} value={minimum} onChange={(event) => { setMinimum(event.target.value as (typeof MIN_APPEARANCES)[number]); setVisible(PAGE_SIZE) }} className={selectClass}>
+            {MIN_APPEARANCES.map((count) => (
+              <option key={count} value={count}>{count === '0' ? t('anyAppearances') : t('fromAppearances', { count })}</option>
+            ))}
+          </select>
+          <Segmented label={t('viewMode')} value={view} onChange={setView} options={[['cards', t('viewCards')], ['list', t('viewList')]]} />
           <label className="surface-soft ml-auto flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
             <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="sr-only">{t('sortBy')}</span>
@@ -172,7 +203,10 @@ export default function PlayersExplorer() {
               {failed.length > 0 ? <span className="ml-2">· {t('someLeaguesUnavailable', { leagues: failed.map((id) => leagueById.get(id)!.name).join(', ') })}</span> : null}
             </p>
 
-            <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3" aria-busy={isPending}>
+            <p className="text-sm text-muted-foreground">{t('leaderboardsOnly')}</p>
+
+            {view === 'list' && players.length ? <PlayerListTable players={players.slice(0, visible)} /> : null}
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3" aria-busy={isPending}>
               {isPending && !players.length
                 ? Array.from({ length: 9 }, (_, index) => <Skeleton key={index} className="h-40 rounded-lg" />)
                 : null}
@@ -181,7 +215,7 @@ export default function PlayersExplorer() {
                   <EmptyState title={t('noPlayersFound')} description={t('noPlayersHint')} />
                 </div>
               ) : null}
-              {players.slice(0, visible).map((entry, index) => (
+              {(view === 'cards' ? players.slice(0, visible) : []).map((entry, index) => (
                 <PlayerCard key={entry.player.id} entry={entry} league={leagueById.get(entry.player.leagueId)!} rank={index + 1} />
               ))}
             </section>

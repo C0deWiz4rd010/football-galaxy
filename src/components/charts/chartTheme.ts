@@ -23,6 +23,9 @@ export const chartColors = {
 /** Categorical order for pies and multi-series charts. */
 export const chartPalette = [chartColors.primary, chartColors.secondary, chartColors.warning, chartColors.positive, chartColors.muted]
 
+/** One line per club: a slot belongs to a club as long as it is shown. */
+export const clubLines = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'] as const
+
 export const axisTick = { fill: chartColors.muted, fontSize: 12 } as const
 
 export const legendStyle: CSSProperties = { fontSize: 12, color: chartColors.muted }

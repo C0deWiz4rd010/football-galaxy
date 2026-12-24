@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/contexts/LocaleContext'
-import { formLabelKey, getFormScore, type FormLabel } from '@/lib/player-ratings'
-import type { Player } from '@/services/types'
+import { formLabelKey, type FormLabel } from '@/lib/player-ratings'
+import type { PlayerForm } from '@/lib/playerForm'
 
 const toneByLabel: Record<FormLabel, string> = {
   'Top Form':
@@ -15,34 +15,16 @@ const toneByLabel: Record<FormLabel, string> = {
 }
 
 interface FormBadgeProps {
-  player: Player
-  variant?: 'full' | 'score' | 'label'
+  form: PlayerForm
+  variant?: 'full' | 'label'
   className?: string
 }
 
-/**
- * Compact visualization of a player's real-stats form score.
- * Replaces the previous EA-FC-style overall rating card.
- */
-export function FormBadge({ player, variant = 'full', className }: FormBadgeProps) {
+/** A player's form from the last five appearances as a chip (see `playerForm`). */
+export function FormBadge({ form, variant = 'full', className }: FormBadgeProps) {
   const { t } = useLocale()
-  const { score, label } = getFormScore(player)
+  const { score, label } = form
   const tone = toneByLabel[label]
-
-  if (variant === 'score') {
-    return (
-      <span
-        className={cn(
-          'inline-flex min-w-[2.25rem] items-center justify-center rounded-md border px-1.5 py-0.5 text-xs font-semibold tabular-nums',
-          tone,
-          className,
-        )}
-        aria-label={t('formScoreAria', { score })}
-      >
-        {score}
-      </span>
-    )
-  }
 
   if (variant === 'label') {
     return (

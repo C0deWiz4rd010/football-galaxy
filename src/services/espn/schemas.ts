@@ -66,6 +66,9 @@ const competitorSchema = z.object({
   id: str,
   homeAway: str,
   score: scoreSchema,
+  shootoutScore: num,
+  /** Goals of both legs, in the second leg of a tie. */
+  aggregateScore: num,
   team: teamSchema.optional(),
 })
 
@@ -80,6 +83,7 @@ export const competitionSchema = z.object({
   venue: z.object({ fullName: str, displayName: str }).optional(),
   details: z.array(detailSchema).optional(),
   status: statusSchema.optional(),
+  leg: z.object({ value: num }).nullish(),
   competitors: z.array(competitorSchema).optional(),
 })
 
@@ -88,6 +92,9 @@ export const eventSchema = z.object({
   date: str,
   name: str,
   week: z.object({ number: num }).optional(),
+  /** Names the round of a cup: as a slug in the scoreboard, as a name in a club's schedule. */
+  season: z.object({ slug: str }).optional(),
+  seasonType: z.object({ name: str }).optional(),
   status: statusSchema.optional(),
   competitions: z.array(competitionSchema).optional(),
 })

@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react'
+import { Fragment, memo, useMemo, useRef, useState } from 'react'
 
 import {
   flexRender,
@@ -10,13 +10,16 @@ import {
   type SortingState,
   type Updater,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, Star } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
+import { ClubMatches } from '@/components/league/ClubMatches'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { signed, zoneBar } from '@/components/league/tableStyles'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { FormDots } from '@/components/shared/FormDots'
+import { Segmented } from '@/components/shared/Segmented'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -26,19 +29,11 @@ import { useUrlState } from '@/hooks/useUrlState'
 import { getCrestSources } from '@/lib/assetSources'
 import type { MessageKey } from '@/i18n/de'
 import type { LiveTable } from '@/lib/liveTable'
+import { availableScopes, scopedStandings, TABLE_SCOPES, type TableScope } from '@/lib/tableScopes'
 import { tableZones, type Zone, zonesIn } from '@/lib/tableZones'
 import { cn } from '@/lib/utils'
 import { createTeamCrest } from '@/lib/visualAssets'
-import type { Standing } from '@/services/types'
-
-const zoneBar: Record<Zone, string> = {
-  ucl: 'bg-zone-ucl',
-  'ucl-q': 'bg-zone-ucl/50',
-  uel: 'bg-zone-uel',
-  uecl: 'bg-zone-uecl',
-  playoff: 'bg-zone-rel/50',
-  rel: 'bg-zone-rel',
-}
+import type { Match, Standing } from '@/services/types'
 
 const zoneLegend: Record<Zone, MessageKey> = {
   ucl: 'championsLeagueLegend',
@@ -73,7 +68,6 @@ function FollowStar({ standing, className }: { standing: Standing; className?: s
 }
 
 const teamHref = (standing: Standing) => `/${standing.leagueId}/team/${standing.team.id}`
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 
 /** Points, starred when the league took some away (explained below the table). */
 function Points({ standing }: { standing: Standing }) {
@@ -86,7 +80,7 @@ function Points({ standing }: { standing: Standing }) {
 }
 
 /** Places gained or lost against the official table. */
-function Movement({ places }: { places: number | undefined }) {
+export function Movement({ places }: { places: number | undefined }) {
   const { t } = useLocale()
   if (!places) return null
   const count = Math.abs(places)
@@ -105,16 +99,17 @@ function PlayingDot() {
   return <span role="img" aria-label={t('playingNow')} title={t('playingNow')} className="size-2 shrink-0 animate-pulse rounded-full bg-live motion-reduce:animate-none" />
 }
 
-/** Phone row: one tappable link per club with its star beside it, zone bar, points prominent. */
-const MobileRow = memo(function MobileRow({ standing, zone, favorite, movement, playing }: { standing: Standing; zone?: Zone; favorite: boolean; movement?: number; playing?: boolean }) {
+/**
+ * Phone row: one tappable link per club with its star beside it, zone bar,
+ * points prominent. With `matches` the row opens the club's matches instead.
+ */
+const MobileRow = memo(function MobileRow({ standing, zone, favorite, marked, movement, playing, matches }: { standing: Standing; zone?: Zone; favorite: boolean; marked?: boolean; movement?: number; playing?: boolean; matches?: Match[] }) {
   const { t } = useLocale()
-  return (
-    <li data-flip={standing.team.id} className={cn('relative flex items-center rounded-md', favorite && 'bg-warning/5')}>
-      {zone ? <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-full', zoneBar[zone])} /> : null}
-      <Link
-        to={teamHref(standing)}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2.5 transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
+  const [open, setOpen] = useState(false)
+  const panelId = `club-matches-${standing.team.id}`
+  const rowClass = 'flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2.5 text-left transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  const content = (
+    <>
         <span className="flex w-5 shrink-0 flex-col items-center font-mono text-sm tabular-nums text-muted-foreground">
           {standing.position}
           <Movement places={movement} />
@@ -140,8 +135,25 @@ const MobileRow = memo(function MobileRow({ standing, zone, favorite, movement, 
         <span className="w-8 shrink-0 text-right font-mono text-lg font-bold tabular-nums">
           <Points standing={standing} />
         </span>
-      </Link>
-      <FollowStar standing={standing} className="-mr-2" />
+        {matches ? <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} /> : null}
+    </>
+  )
+  return (
+    <li data-flip={standing.team.id} className={cn('rounded-md', favorite && 'bg-warning/5', marked && 'bg-primary/12')}>
+      <div className="relative flex items-center">
+        {zone ? <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-full', zoneBar[zone])} /> : null}
+        {matches ? (
+          <button type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)} className={rowClass}>
+            {content}
+          </button>
+        ) : (
+          <Link to={teamHref(standing)} className={rowClass}>
+            {content}
+          </Link>
+        )}
+        <FollowStar standing={standing} className="-mr-2" />
+      </div>
+      {open && matches ? <ClubMatches id={panelId} team={standing.team} matches={matches} className="px-2 pb-3" /> : null}
     </li>
   )
 })
@@ -166,9 +178,10 @@ const columnVisibility: Record<string, string> = { won: WIDE, drawn: WIDE, lost:
 /** Allowed values of `?sort=`. */
 const SORTS = ['position', 'played', 'won', 'drawn', 'lost', 'goalDifference', 'points'].flatMap((id) => [`${id}.asc`, `${id}.desc`])
 
-function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones: Map<string, Zone>; live: LiveTable | null }) {
+function DesktopTable({ standings, zones, live, marked, matches }: { standings: Standing[]; zones: Map<string, Zone>; live: LiveTable | null; marked?: ReadonlySet<string>; matches?: Match[] }) {
   const favorites = useFavorites()
   const { t } = useLocale()
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const [sort, setSort] = useUrlState('sort', SORTS, '')
   const sorting = useMemo<SortingState>(() => {
     const [id, direction] = sort.split('.')
@@ -235,10 +248,41 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
         id: 'form',
         header: t('formShort'),
         enableSorting: false,
-        cell: ({ row }) => <FormDots form={row.original.form} className="xl:max-2xl:[&>*:nth-last-child(n+4)]:hidden" />,
+        cell: ({ row }) => <FormDots form={row.original.form} leagueId={row.original.leagueId} className="xl:max-2xl:[&>*:nth-last-child(n+4)]:hidden" />,
       },
+      ...(matches
+        ? [
+            {
+              id: 'expand',
+              header: () => <span className="sr-only">{t('clubMatches')}</span>,
+              enableSorting: false,
+              cell: ({ row }) => {
+                const { id, name } = row.original.team
+                const isOpen = open.has(id)
+                return (
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={isOpen ? `club-matches-${id}` : undefined}
+                    aria-label={t('showClubMatches', { club: name })}
+                    onClick={() =>
+                      setOpen((current) => {
+                        const next = new Set(current)
+                        if (!next.delete(id)) next.add(id)
+                        return next
+                      })
+                    }
+                    className="relative z-10 grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronDown aria-hidden className={cn('size-4 transition-transform', isOpen && 'rotate-180')} />
+                  </button>
+                )
+              },
+            } satisfies ColumnDef<Standing>,
+          ]
+        : []),
     ],
-    [live, t],
+    [live, matches, open, t],
   )
 
   const table = useReactTable({
@@ -294,23 +338,24 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
           {table.getRowModel().rows.map((row) => {
             const zone = zones.get(row.original.team.id)
             return (
+              <Fragment key={row.id}>
               <TableRow
-                key={row.id}
                 data-flip={row.id}
                 className={cn(
                   'relative border-b border-border/50 transition-colors focus-within:bg-foreground/5 hover:bg-foreground/5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring',
                   favorites.isTeamFavorite(row.original.team.id) && 'bg-warning/5',
+                  marked?.has(row.original.team.id) && 'bg-primary/12',
                 )}
               >
                 {row.getVisibleCells().map((cell, index) => (
                   <TableCell
                     key={cell.id}
                     className={cn(
-                      'px-1.5 py-2.5 tabular-nums first:pl-3 last:pr-3',
+                      'px-1.5 py-2.5 compact:py-1 tabular-nums first:pl-3 last:pr-3',
                       columnVisibility[cell.column.id],
                       cell.column.id === 'points' && 'font-bold',
-                      cell.column.id === 'team' && 'max-w-[12rem] xl:max-w-[11rem] 2xl:max-w-[14rem]',
-                      cell.column.id === 'follow' && 'w-11 px-0 py-0',
+                      cell.column.id === 'team' && cn('max-w-[12rem] xl:max-w-[11rem] 2xl:max-w-[14rem]', matches && 'max-lg:max-w-[9.5rem]'),
+                      (cell.column.id === 'follow' || cell.column.id === 'expand') && 'w-11 px-0 py-0 last:pr-0',
                       index === 0 && 'relative',
                     )}
                   >
@@ -319,6 +364,14 @@ function DesktopTable({ standings, zones, live }: { standings: Standing[]; zones
                   </TableCell>
                 ))}
               </TableRow>
+              {matches && open.has(row.id) ? (
+                <TableRow className="border-b border-border/50 hover:bg-transparent">
+                  <TableCell colSpan={row.getVisibleCells().length} className="p-0">
+                    <ClubMatches id={`club-matches-${row.id}`} team={row.original.team} matches={matches} className="px-3 py-3" />
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              </Fragment>
             )
           })}
         </TableBody>
@@ -343,15 +396,34 @@ interface LeagueTableProps {
   view?: TableView
   onViewChange?: (view: TableView) => void
   mismatches?: Standing[]
+  /** Clubs to point out, e.g. the two of a match. */
+  marked?: ReadonlySet<string>
+  /** The season's matches: rows open to show a club's matches, and the table can be split (home, away …). */
+  matches?: Match[]
 }
 
-export function LeagueTable({ standings, live = null, view, onViewChange, mismatches = [] }: LeagueTableProps) {
+const scopeLabel: Record<TableScope, MessageKey> = {
+  total: 'scopeTotal',
+  home: 'scopeHome',
+  away: 'scopeAway',
+  last5: 'scopeLastFive',
+  first: 'scopeFirstHalf',
+  second: 'scopeSecondHalf',
+}
+
+export function LeagueTable({ standings: season, live: liveTable = null, view: seasonView, onViewChange, mismatches = [], marked, matches }: LeagueTableProps) {
+  const [wanted, setScope] = useUrlState<TableScope>('scope', TABLE_SCOPES, 'total')
+  const scopes = useMemo(() => availableScopes(season, matches), [season, matches])
+  const scope = scopes.includes(wanted) ? wanted : 'total'
+  const standings = useMemo(() => (scope === 'total' || !matches ? season : scopedStandings(season, matches, scope)), [matches, scope, season])
+  const live = scope === 'total' ? liveTable : null
+  const view = scope === 'total' ? seasonView : undefined
   const listRef = useRef<HTMLOListElement>(null)
   useFlip(listRef, standings.map((row) => row.team.id).join())
   const favorites = useFavorites()
   const { t } = useLocale()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
-  const zones = useMemo(() => tableZones(standings), [standings])
+  const zones = useMemo(() => (scope === 'total' ? tableZones(standings) : new Map<string, Zone>()), [scope, standings])
   const deductions = standings.filter((standing) => standing.deduction)
 
   return (
@@ -372,7 +444,7 @@ export function LeagueTable({ standings, live = null, view, onViewChange, mismat
                 aria-pressed={view === option}
                 onClick={() => onViewChange?.(option)}
                 className={cn(
-                  'inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   view === option ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -385,6 +457,8 @@ export function LeagueTable({ standings, live = null, view, onViewChange, mismat
           <span className="hidden max-w-xs text-xs text-muted-foreground xl:block">{t('standingsTableHint')}</span>
         )}
       </div>
+      {scopes.length > 1 ? <Segmented label={t('tableScope')} value={scope} onChange={setScope} options={scopes.map((option) => [option, t(scopeLabel[option])])} className="mb-3" /> : null}
+      {scope !== 'total' ? <p className="mb-3 text-xs text-muted-foreground">{t('scopeHint')}</p> : null}
       {live ? <p className="mb-3 text-xs text-muted-foreground">{t('tableLiveHint')}</p> : null}
       {mismatches.length ? (
         <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-fg">
@@ -396,7 +470,7 @@ export function LeagueTable({ standings, live = null, view, onViewChange, mismat
       ) : (
         <>
           {isDesktop ? (
-            <DesktopTable standings={standings} zones={zones} live={live} />
+            <DesktopTable standings={standings} zones={zones} live={live} marked={marked} matches={matches} />
           ) : (
             <ol ref={listRef} className="-mx-1 divide-y divide-border/50" aria-label={t('fullStandings')}>
               {standings.map((standing) => (
@@ -405,8 +479,10 @@ export function LeagueTable({ standings, live = null, view, onViewChange, mismat
                   standing={standing}
                   zone={zones.get(standing.team.id)}
                   favorite={favorites.isTeamFavorite(standing.team.id)}
+                  marked={marked?.has(standing.team.id)}
                   movement={live?.movement.get(standing.team.id)}
                   playing={live?.playing.has(standing.team.id)}
+                  matches={matches}
                 />
               ))}
             </ol>

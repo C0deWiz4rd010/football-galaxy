@@ -3,43 +3,41 @@ import { useMemo } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { AssetImage } from '@/components/shared/AssetImage'
+import { MatchLink } from '@/components/league/MatchLink'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { MatchStar } from '@/components/shared/MatchStar'
+import { TeamCrest } from '@/components/shared/TeamCrest'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useUrlParam } from '@/hooks/useUrlState'
-import { getCrestSources } from '@/lib/assetSources'
 import { currentMatchweekIndex, groupMatchweeks, type Matchweek } from '@/lib/matchweeks'
-import { calledOffKey } from '@/components/league/matchLabels'
+import { ScoreNote } from '@/components/league/ScoreNote'
+import { calledOffKey, stageLabel } from '@/components/league/matchLabels'
+import { clubPath, matchPath } from '@/lib/matchPath'
 import { localDayKey } from '@/lib/matches'
 import { cn } from '@/lib/utils'
-import { createTeamCrest } from '@/lib/visualAssets'
-import type { Match, Team } from '@/services/types'
+import type { Club, Match } from '@/services/types'
 
 /** Group key for games whose date is only a placeholder. */
 const TBD = 'tbd'
 
-function TeamCell({ team, align, emphasis }: { team: Team; align: 'left' | 'right'; emphasis: boolean }) {
-  return (
-    <Link
-      to={`/${team.leagueId}/team/${team.id}`}
-      className={cn(
-        'flex min-h-10 min-w-0 items-center gap-2 rounded-xs hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        align === 'right' && 'flex-row-reverse text-right',
-        emphasis ? 'font-semibold' : 'text-muted-foreground',
-      )}
-    >
-      <AssetImage
-        src={team.crest}
-        fallbackSrc={[...getCrestSources(team), createTeamCrest(team.shortName, team.primaryColor, team.secondaryColor)]}
-        alt=""
-        width={22}
-        height={22}
-        style={{ width: 22, height: 22 }}
-        className="shrink-0 object-contain"
-        loading="lazy"
-      />
+/** Part of the row's link to the match; links to the club only when the match has no page. */
+function TeamCell({ team, align, emphasis, linked }: { team: Club; align: 'left' | 'right'; emphasis: boolean; linked: boolean }) {
+  const className = cn(
+    'flex min-h-10 min-w-0 items-center gap-2 rounded-xs',
+    align === 'right' && 'flex-row-reverse text-right',
+    emphasis ? 'font-semibold' : 'text-muted-foreground',
+  )
+  const content = (
+    <>
+      <TeamCrest team={team} size={22} />
       <span className="truncate">{team.shortName || team.name}</span>
+    </>
+  )
+  const path = linked ? clubPath(team) : undefined
+  if (!path) return <div className={className}>{content}</div>
+  return (
+    <Link to={path} className={cn(className, 'hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+      {content}
     </Link>
   )
 }
@@ -49,20 +47,31 @@ function MatchRow({ match, timeFormat }: { match: Match; timeFormat: Intl.DateTi
   const played = typeof match.homeScore === 'number' && typeof match.awayScore === 'number' && (match.status === 'LIVE' || match.status === 'FINISHED')
   const homeWon = played && match.homeScore! > match.awayScore!
   const awayWon = played && match.awayScore! > match.homeScore!
+  const linksClubs = !matchPath(match)
+  const text = played
+    ? `${match.homeScore}:${match.awayScore}`
+    : match.status === 'POSTPONED'
+      ? t(calledOffKey(match.calledOff))
+      : match.timeTbd
+        ? t('kickoffTbd')
+        : timeFormat.format(new Date(match.utcDate))
   return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1 py-1 text-sm sm:gap-2">
-      <TeamCell team={match.homeTeam} align="right" emphasis={!played || homeWon || !awayWon} />
-      <span
+    <li className="relative grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1 py-1 text-sm sm:gap-2">
+      <TeamCell team={match.homeTeam} align="right" emphasis={!played || homeWon || !awayWon} linked={linksClubs} />
+      <MatchLink
+        match={match}
+        text={text}
         className={cn(
           'min-w-[4.5rem] rounded-sm px-2 py-1 text-center font-mono tabular-nums',
           match.status === 'LIVE' ? 'bg-live/12 font-bold text-live' : played ? 'bg-foreground/5 font-bold' : 'text-xs text-muted-foreground',
         )}
       >
-        {played ? `${match.homeScore}:${match.awayScore}` : match.status === 'POSTPONED' ? t(calledOffKey(match.calledOff)) : match.timeTbd ? t('kickoffTbd') : timeFormat.format(new Date(match.utcDate))}
+        {text}
         {match.status === 'LIVE' ? <span className="sr-only"> ({t('liveShort')})</span> : null}
-      </span>
-      <TeamCell team={match.awayTeam} align="left" emphasis={!played || awayWon || !homeWon} />
-      <MatchStar match={match} className="-mr-2" />
+        <ScoreNote match={match} className="block" />
+      </MatchLink>
+      <TeamCell team={match.awayTeam} align="left" emphasis={!played || awayWon || !homeWon} linked={linksClubs} />
+      <MatchStar match={match} className="relative z-sticky -mr-2" />
     </li>
   )
 }
@@ -83,10 +92,11 @@ function findRound(weeks: Matchweek[], id: string | null): number {
  * Fixtures and results by matchday; arrows step through the season. Until the
  * matchday numbers are known, rounds are date clusters. Games without a fixed
  * kick-off are listed under their own heading, not under a placeholder date.
+ * A cup passes its own `weeks`.
  */
-export function MatchweekCard({ matches }: { matches?: Match[] }) {
+export function MatchweekCard({ matches, weeks: given }: { matches?: Match[]; weeks?: Matchweek[] }) {
   const { t, locale } = useLocale()
-  const weeks = useMemo(() => groupMatchweeks(matches ?? []), [matches])
+  const weeks = useMemo(() => given ?? groupMatchweeks(matches ?? []), [given, matches])
   const [round, setRound] = useUrlParam('round')
   const currentIndex = currentMatchweekIndex(weeks)
   const pickedIndex = findRound(weeks, round)
@@ -130,10 +140,10 @@ export function MatchweekCard({ matches }: { matches?: Match[] }) {
             </button>
             <p className="min-w-[8.5rem] text-center text-sm" aria-live="polite">
               <span className="block font-semibold">
-                {week.matchday ? `${t('matchday')} ${week.matchday}` : rangeFormat.formatRange(new Date(week.start), new Date(week.end))}
+                {week.stage ? stageLabel(week.stage, t) : week.matchday ? `${t('matchday')} ${week.matchday}` : rangeFormat.formatRange(new Date(week.start), new Date(week.end))}
               </span>
               <span className="block text-xs text-muted-foreground">
-                {week.matchday
+                {week.stage || week.matchday
                   ? rangeFormat.formatRange(new Date(week.start), new Date(week.end))
                   : t('roundOf', { index: index + 1, total: weeks.length })}
               </span>

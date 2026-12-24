@@ -3,10 +3,10 @@ import { useId, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 import { useLocale } from '@/contexts/LocaleContext'
-import { getLeague } from '@/lib/leagues'
+import { getCompetition } from '@/lib/competitions'
 import type { DayGroups as Groups } from '@/lib/today'
 import { cn } from '@/lib/utils'
-import type { LeagueId, Match } from '@/services/types'
+import type { CompetitionId, Match } from '@/services/types'
 
 import { MatchList } from './MatchList'
 import { useCollapsedLeagues } from './useCollapsedLeagues'
@@ -24,7 +24,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 interface LeagueSectionProps {
-  leagueId: LeagueId
+  leagueId: CompetitionId
   matches: Match[]
   open: boolean
   onToggle: () => void
@@ -34,7 +34,7 @@ interface LeagueSectionProps {
 function LeagueSection({ leagueId, matches, open, onToggle, newGoals }: LeagueSectionProps) {
   const { t } = useLocale()
   const id = useId()
-  const league = getLeague(leagueId)
+  const league = getCompetition(leagueId)
   return (
     <section className="stat-card p-0" aria-label={league.name}>
       <h2 className="text-sm font-semibold">
@@ -60,7 +60,7 @@ function LeagueSection({ leagueId, matches, open, onToggle, newGoals }: LeagueSe
   )
 }
 
-/** The matches of a day: followed first, then running, then by league (foldable). */
+/** The matches of a day: followed first, then running, then by competition (foldable). */
 export function DayGroups({ groups, newGoals }: { groups: Groups; newGoals: ReadonlySet<string> }) {
   const { t } = useLocale()
   const [collapsed, toggle] = useCollapsedLeagues()

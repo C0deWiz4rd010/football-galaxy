@@ -166,6 +166,11 @@ describe('ESPN league provider', () => {
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('scoreboard?dates='))).toHaveLength(12)
   })
 
+  it('fails instead of dropping a month it cannot read', async () => {
+    fetchMock.mockImplementation(async (url: string) => (url.includes('scoreboard?dates=') && url.includes('09&') ? { events: 'broken' } : routes(url)) as never)
+    await expect(league.getMatches('premier-league')).rejects.toThrow()
+  })
+
   it('fails instead of showing zeros when a table column is missing', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       const payload = routes(url) as { children?: Array<{ standings: { entries: Array<{ stats: Array<{ name: string }> }> } }> }

@@ -1,27 +1,31 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useReducer } from 'react'
 
+import { isCompetitionId } from '@/lib/competitions'
 import { isLeagueId } from '@/lib/leagues'
-import type { LeagueId, Match } from '@/services/types'
+import type { CompetitionId, LeagueId, Match } from '@/services/types'
 
 /**
  * A favorite stores a small display snapshot (name, image, league) so the
  * sidebar can render it instantly on every route without loading league data.
  */
-export interface FavoriteEntry {
+export interface FavoriteEntry<Competition extends CompetitionId = LeagueId> {
   id: string
-  leagueId: LeagueId
+  leagueId: Competition
   name: string
   image?: string
   /** Last known kick-off of a followed match (ISO), see `syncMatch`. */
   utcDate?: string
 }
 
+/** Matches can also belong to a European cup. */
+export type FollowedMatch = FavoriteEntry<CompetitionId>
+
 export type FavoriteKind = 'team' | 'player' | 'match'
 
 interface FavoritesState {
   teams: FavoriteEntry[]
   players: FavoriteEntry[]
-  matches: FavoriteEntry[]
+  matches: FollowedMatch[]
 }
 
 const LIST = { team: 'teams', player: 'players', match: 'matches' } as const satisfies Record<FavoriteKind, keyof FavoritesState>
@@ -38,7 +42,7 @@ const FINISHED_KEPT_MS = 3 * DAY_MS
 const UNKNOWN_KEPT_MS = 300 * DAY_MS
 
 type FavoritesAction =
-  | { type: 'TOGGLE'; kind: keyof FavoritesState; entry: FavoriteEntry }
+  | { type: 'TOGGLE'; kind: keyof FavoritesState; entry: FollowedMatch }
   | { type: 'REMOVE'; kind: keyof FavoritesState; id: string }
   | { type: 'MOVE'; kind: keyof FavoritesState; id: string; by: -1 | 1 }
   | { type: 'SYNC_MATCH'; match: SyncedMatch; now: number }
@@ -46,7 +50,7 @@ type FavoritesAction =
 type SyncedMatch = Pick<Match, 'id' | 'utcDate' | 'status'>
 
 interface FavoritesContextValue extends FavoritesState {
-  toggle: (kind: FavoriteKind, entry: FavoriteEntry) => void
+  toggle: (kind: FavoriteKind, entry: FollowedMatch) => void
   remove: (kind: FavoriteKind, id: string) => void
   /** Moves an entry one place up (-1) or down (1) in its list. */
   move: (kind: FavoriteKind, id: string, by: -1 | 1) => void
@@ -67,15 +71,18 @@ const storageKey = 'football-favorites-v2'
 const legacyStorageKey = 'football-favorites'
 const FavoritesContext = createContext<FavoritesContextValue | undefined>(undefined)
 
-const isEntry = (value: unknown): value is FavoriteEntry =>
+const isEntry = (value: unknown): value is FollowedMatch =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as FavoriteEntry).id === 'string' &&
   typeof (value as FavoriteEntry).name === 'string' &&
-  isLeagueId((value as FavoriteEntry).leagueId)
+  isCompetitionId((value as FollowedMatch).leagueId)
 
 /** One damaged list must not cost the other ones. */
 const entriesOf = (list: unknown) => (Array.isArray(list) ? list.filter(isEntry) : [])
+
+/** Clubs and players always have a league: their pages belong to it. */
+const inLeagues = (list: unknown) => entriesOf(list).filter((entry): entry is FavoriteEntry => isLeagueId(entry.leagueId))
 
 const EMPTY: FavoritesState = { teams: [], players: [], matches: [] }
 
@@ -86,8 +93,8 @@ function readInitialState(): FavoritesState {
     if (!stored) return EMPTY
     const parsed = JSON.parse(stored) as Partial<Record<keyof FavoritesState, unknown>>
     return {
-      teams: entriesOf(parsed.teams),
-      players: entriesOf(parsed.players),
+      teams: inLeagues(parsed.teams),
+      players: inLeagues(parsed.players),
       matches: entriesOf(parsed.matches).filter((match) => Date.now() - Date.parse(match.utcDate ?? '') < UNKNOWN_KEPT_MS),
     }
   } catch {

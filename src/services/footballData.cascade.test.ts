@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./espn/league', () => ({ getLeagueSummary: vi.fn(), formFromMatches: vi.fn() }))
+vi.mock('./espn/league', () => ({ getLeagueSummary: vi.fn(), getMatches: vi.fn(), formFromMatches: vi.fn() }))
 vi.mock('./footballDataOrg', () => ({
   getStandings: vi.fn(),
   getTopScorers: vi.fn(async () => []),
@@ -12,10 +12,10 @@ vi.mock('./openLigaDb/openLigaDb', () => ({ getStandings: vi.fn(), standingsFetc
 
 import { NotFoundError } from './errors'
 import * as espn from './espn/league'
-import { cascade, getLeagueSummary } from './footballData'
+import { cascade, getLeagueSummary, getMatches } from './footballData'
 import * as fdOrg from './footballDataOrg'
 import * as openLigaDb from './openLigaDb/openLigaDb'
-import type { LeagueSummary, Standing } from './types'
+import type { LeagueSummary, Match, Standing } from './types'
 
 function makeStandings(source: string): Standing[] {
   return [
@@ -64,6 +64,16 @@ describe('footballData league cascade', () => {
     expect(result.standings[0]?.id).toBe('fdorg-1')
     // The age counts from the provider, not from this call.
     expect(result).toMatchObject({ source: 'football-data.org', lastUpdated: new Date(1_000).toISOString() })
+  })
+
+  it('gives fallback matches the ESPN clubs, so club pages find them', async () => {
+    const club = (id: string, name: string) => ({ id, leagueId: 'bundesliga' as const, name, shortName: name, crest: '' })
+    vi.mocked(espn.getMatches).mockRejectedValue(new Error('espn down'))
+    mockedEspn.mockResolvedValue({ teams: [club('122', 'FC Cologne'), club('132', 'Bayern Munich')] } as LeagueSummary)
+    vi.mocked(fdOrg.getMatches).mockResolvedValue([{ id: 'fd-9', homeTeam: club('fd-1', '1. FC Köln'), awayTeam: club('fd-5', 'FC Bayern München') } as Match])
+
+    const [match] = await getMatches({ leagueId: 'bundesliga' })
+    expect([match?.homeTeam.id, match?.awayTeam.id]).toEqual(['122', '132'])
   })
 
   it('adds the OpenLigaDB safety net only for the Bundesliga', async () => {

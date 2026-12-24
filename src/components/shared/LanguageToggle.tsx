@@ -6,7 +6,7 @@ export function LanguageToggle() {
   const { locale, setLocale, t } = useLocale()
 
   return (
-    <div className="app-pill hidden items-center gap-1 p-1 sm:flex" aria-label={t('language')}>
+    <div role="group" className="app-pill hidden items-center gap-1 p-1 sm:flex" aria-label={t('language')}>
       {[
         { id: 'de', label: 'Deutsch', flag: deFlag },
         { id: 'en', label: 'English', flag: enFlag },
@@ -19,7 +19,7 @@ export function LanguageToggle() {
             type="button"
             onClick={() => setLocale(item.id as 'de' | 'en')}
             className={[
-              'flex items-center gap-2 rounded-full px-2.5 py-1.5 text-xs transition-colors',
+              'flex min-h-9 min-w-11 items-center justify-center rounded-full px-2.5 text-xs transition-colors',
               active
                 ? 'bg-primary text-primary-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground',

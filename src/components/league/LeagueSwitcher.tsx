@@ -5,11 +5,15 @@ import { Link } from 'react-router-dom'
 import { useLocale } from '@/contexts/LocaleContext'
 import { leagues } from '@/lib/leagues'
 import { cn } from '@/lib/utils'
-import type { LeagueId } from '@/services/types'
+import type { Competition, CompetitionId, LeagueId } from '@/services/types'
 
-/** One tap to any other league; scrolls sideways where five names do not fit. */
 export function LeagueSwitcher({ activeId }: { activeId: LeagueId }) {
   const { t } = useLocale()
+  return <CompetitionSwitcher activeId={activeId} items={leagues} label={t('leagueSwitcher')} />
+}
+
+/** One tap to any other competition; scrolls sideways where the names do not fit. */
+export function CompetitionSwitcher({ activeId, items, label }: { activeId: CompetitionId; items: Competition[]; label: string }) {
   const listRef = useRef<HTMLUListElement>(null)
 
   useLayoutEffect(() => {
@@ -20,9 +24,9 @@ export function LeagueSwitcher({ activeId }: { activeId: LeagueId }) {
   }, [activeId])
 
   return (
-    <nav aria-label={t('leagueSwitcher')}>
+    <nav aria-label={label}>
       <ul ref={listRef} className="relative flex gap-1 overflow-x-auto rounded-lg border border-border/50 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {leagues.map((league) => {
+        {items.map((league) => {
           const active = league.id === activeId
           return (
             <li key={league.id} className="flex-1">

@@ -8,6 +8,8 @@ import {
   type PropsWithChildren,
 } from 'react'
 
+import type { MessageKey } from '@/i18n/de'
+
 export type PaletteId =
   | 'galaxy'
   | 'midnight'
@@ -19,7 +21,7 @@ export type PaletteId =
 export interface PaletteMeta {
   id: PaletteId
   name: string
-  description: string
+  descriptionKey: MessageKey
   /** Representative swatch colours for the picker (light, dark). */
   swatch: { light: string; dark: string }
 }
@@ -28,37 +30,37 @@ export const PALETTES: PaletteMeta[] = [
   {
     id: 'galaxy',
     name: 'Galaxy',
-    description: 'Signature deep green & gold',
+    descriptionKey: 'paletteGalaxy',
     swatch: { light: '#16633f', dark: '#f5c451' },
   },
   {
     id: 'midnight',
     name: 'Midnight',
-    description: 'Indigo & electric blue',
+    descriptionKey: 'paletteMidnight',
     swatch: { light: '#2b4bb0', dark: '#5b8cff' },
   },
   {
     id: 'aurora',
     name: 'Aurora',
-    description: 'Teal & cyan glow',
+    descriptionKey: 'paletteAurora',
     swatch: { light: '#159a96', dark: '#5eead4' },
   },
   {
     id: 'stadium',
     name: 'Stadium',
-    description: 'Floodlit pitch green',
+    descriptionKey: 'paletteStadium',
     swatch: { light: '#1c8043', dark: '#4ade80' },
   },
   {
     id: 'crimson',
     name: 'Crimson',
-    description: 'Matchday red & burgundy',
+    descriptionKey: 'paletteCrimson',
     swatch: { light: '#bd1f43', dark: '#fb7185' },
   },
   {
     id: 'mono',
     name: 'Mono',
-    description: 'Neutral high-contrast',
+    descriptionKey: 'paletteMono',
     swatch: { light: '#353b46', dark: '#e2e8f0' },
   },
 ]

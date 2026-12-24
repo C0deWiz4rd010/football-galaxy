@@ -5,10 +5,15 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { Standing } from '@/services/types'
 
+const formPoints = (standing: Standing) => standing.form.slice(-5).reduce((sum, { result }) => sum + (result === 'W' ? 3 : result === 'D' ? 1 : 0), 0)
+
+/** The six clubs with the most points from their last five matches. */
 export function FormTableCard({ standings }: { standings: Standing[] }) {
   const { t } = useLocale()
 
-  if (standings.length === 0) {
+  const ranked = standings.filter((row) => row.form.length).sort((a, b) => formPoints(b) - formPoints(a) || a.position - b.position)
+
+  if (ranked.length === 0) {
     return (
       <section className="stat-card">
         <EmptyState
@@ -29,23 +34,21 @@ export function FormTableCard({ standings }: { standings: Standing[] }) {
         <h2 className="mt-1 text-base font-semibold tracking-tight">{t('formTable')}</h2>
       </div>
       <div className="space-y-2">
-        {standings.slice(0, 6).map((standing) => (
-          <Link
-            key={standing.id}
-            to={`/${standing.leagueId}/team/${standing.team.id}`}
-            className="interactive-card surface-soft flex items-center justify-between gap-3 rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60"
-          >
+        {ranked.slice(0, 6).map((standing) => (
+          <div key={standing.id} className="interactive-card surface-soft relative flex items-center justify-between gap-3 rounded-md px-3 py-2.5 focus-within:ring-2 focus-within:ring-ring hover:border-border/70 hover:bg-background/60">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-muted-foreground">#{standing.position}</span>
-                <span className="truncate text-sm font-medium">{standing.team.name}</span>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {standing.points} {t('pointsShort')} · {t('gdShort')} {standing.goalDifference}
-              </span>
+              <Link to={`/${standing.leagueId}/team/${standing.team.id}`} className="block truncate text-sm font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+                {standing.team.name}
+              </Link>
+              <span className="text-xs text-muted-foreground">{t('positionOf', { position: standing.position })}</span>
             </div>
-            <FormDots form={standing.form.slice(-5)} />
-          </Link>
+            <span className="flex shrink-0 items-center gap-3">
+              <FormDots form={standing.form} leagueId={standing.leagueId} />
+              <span className="w-16 whitespace-nowrap text-right font-mono text-sm font-bold tabular-nums">
+                {formPoints(standing)} {t('pointsShort')}
+              </span>
+            </span>
+          </div>
         ))}
       </div>
     </section>

@@ -1,24 +1,25 @@
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarX2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { countdownLabel } from '@/components/league/matchLabels'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useDayBoard, useMatchDaySearch } from '@/hooks/queries/scores'
-import { getLeague } from '@/lib/leagues'
+import { getCompetition } from '@/lib/competitions'
 import { mergeScores } from '@/lib/liveScores'
 import { localDayKey } from '@/lib/matches'
-import { countdown, firstKickoff, sortByKickoff, withoutLiveScore } from '@/lib/today'
-import type { LeagueId, Match } from '@/services/types'
+import { firstKickoff, sortByKickoff, withoutLiveScore } from '@/lib/today'
+import type { CompetitionId, Match } from '@/services/types'
 
 import { formatDay, searchForDay } from './dayLinks'
 import { FailedLeagues } from './FailedLeagues'
 import { MatchList, MatchListSkeleton } from './MatchList'
 
 interface EmptyDayProps {
-  leagueIds: LeagueId[]
+  leagueIds: CompetitionId[]
   /** Leagues the page already reports as failed. */
-  reported: LeagueId[]
+  reported: CompetitionId[]
   day: string
   today: string
   now: number
@@ -29,7 +30,7 @@ function PreviewCard({ matches }: { matches: Match[] }) {
   const single = matches.every((match) => match.leagueId === matches[0]?.leagueId) ? matches[0] : undefined
   return (
     <div className="stat-card p-0">
-      {single ? <h3 className="border-b border-border/50 px-3 py-2.5 text-sm font-semibold">{getLeague(single.leagueId).name}</h3> : null}
+      {single ? <h3 className="border-b border-border/50 px-3 py-2.5 text-sm font-semibold">{getCompetition(single.leagueId).name}</h3> : null}
       <MatchList matches={matches} showLeague={!single} />
     </div>
   )
@@ -103,7 +104,7 @@ export function EmptyDay({ leagueIds, reported, day, today, now }: EmptyDayProps
   }
 
   const first = firstKickoff(matches)
-  const left = first ? countdown(first.utcDate, now) : undefined
+  const left = first ? countdownLabel(first.utcDate, now, t) : undefined
   return (
     <>
       {failed}
@@ -116,11 +117,7 @@ export function EmptyDay({ leagueIds, reported, day, today, now }: EmptyDayProps
             </h2>
             {left ? (
               <p className="mt-1 text-sm tabular-nums">
-                {left.days
-                  ? t('countdownDays', { days: left.days, hours: left.hours })
-                  : left.hours
-                    ? t('countdownHours', { hours: left.hours, minutes: left.minutes })
-                    : t('countdownMinutes', { minutes: left.minutes })}
+                {left}
               </p>
             ) : matches.some((match) => match.timeTbd) ? (
               <p className="mt-1 text-sm text-muted-foreground">{t('kickoffTimesOpen')}</p>

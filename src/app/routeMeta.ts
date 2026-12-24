@@ -1,4 +1,5 @@
 import type { MessageKey } from '@/i18n/de'
+import { getCompetition, isCupId } from '@/lib/competitions'
 import { getLeague, isLeagueId } from '@/lib/leagues'
 import type { LeagueId } from '@/services/types'
 
@@ -38,6 +39,16 @@ export function routeMeta(pathname: string, t: Translate): RouteMeta {
   const section = SECTIONS[first]
   if (section) {
     return { title: t(section.title), subtitle: t(section.subtitle), description: t(section.description) }
+  }
+
+  if (isCupId(first)) {
+    const { name } = getCompetition(first)
+    const isMatch = second === 'match'
+    return {
+      title: isMatch ? t(LEAGUE_PAGES.match.title) : name,
+      subtitle: `Football Galaxy / ${name}`,
+      description: t(isMatch ? LEAGUE_PAGES.match.description : 'metaDescCup', { league: name }),
+    }
   }
 
   const league = getLeague(isLeagueId(first) ? first : undefined)

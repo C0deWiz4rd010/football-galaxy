@@ -10,9 +10,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { FavoriteEntry } from '@/contexts/FavoritesContext'
 import { useLocale } from '@/contexts/LocaleContext'
+import { useClubCup } from '@/hooks/queries/cups'
 import { useLeagueTable } from '@/hooks/queries/football'
+import { getCompetition, isCupId } from '@/lib/competitions'
 import { getLeague } from '@/lib/leagues'
 import { splitMatches } from '@/lib/matches'
+import { matchPath } from '@/lib/matchPath'
 import { formatDate } from '@/lib/utils'
 import { createTeamCrest, initialsFromName } from '@/lib/visualAssets'
 import type { Match } from '@/services/types'
@@ -23,12 +26,19 @@ const shortName = (team: Match['homeTeam']) => team.shortName || team.name
 
 function Pairing({ match }: { match: Match }) {
   const scored = match.status !== 'SCHEDULED' && match.homeScore !== undefined && match.awayScore !== undefined
-  return (
-    <p className="font-medium">
+  const path = matchPath(match)
+  const pairing = (
+    <>
       {shortName(match.homeTeam)}{' '}
       <span className={scored ? 'font-mono font-bold tabular-nums' : 'text-muted-foreground'}>{scored ? `${match.homeScore}:${match.awayScore}` : '–'}</span>{' '}
       {shortName(match.awayTeam)}
-    </p>
+    </>
+  )
+  if (!path) return <p className="font-medium">{pairing}</p>
+  return (
+    <Link to={path} className="-my-1 flex min-h-11 flex-wrap items-center gap-x-1 rounded-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {pairing}
+    </Link>
   )
 }
 
@@ -41,16 +51,23 @@ function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   )
 }
 
-/** A followed club at a glance: table place, form, next match and last result. */
+/** Names the cup beside a date; league matches need no name on this card. */
+const cupName = (match: Match) => (isCupId(match.leagueId) ? `${getCompetition(match.leagueId).name} · ` : '')
+
+/** A followed club at a glance: table place, league form, next match and last result in league and Europe. */
 export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry; index: number; total: number; onMove: (by: -1 | 1) => void }) {
   const { t } = useLocale()
   const { summary, matches, matchesQuery, official, live } = useLeagueTable(entry.leagueId)
   const standing = (live?.standings ?? official).find((row) => row.team.id === entry.id)
-  const { upcoming, results } = splitMatches((matches ?? []).filter((match) => match.homeTeam.id === entry.id || match.awayTeam.id === entry.id))
+  const european = useClubCup(entry.id)
+  const inLeague = (matches ?? []).filter((match) => match.homeTeam.id === entry.id || match.awayTeam.id === entry.id)
+  const { upcoming, results } = splitMatches([...inLeague, ...(european.matches ?? [])])
   const running = upcoming.find((match) => match.status === 'LIVE')
   const next = running ?? upcoming[0]
   const last = results[0]
-  const failed = [summary, matchesQuery].filter((query) => query.isError && !query.data)
+  const failed: Array<{ refetch: () => unknown }> = [summary, matchesQuery].filter((query) => query.isError && !query.data)
+  // Without them "next match" could be wrong, so the card says so.
+  if (european.isError) failed.push(european)
 
   return (
     <li className="stat-card grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center">
@@ -64,7 +81,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
               <AssetImage src={entry.image} fallbackSrc={createTeamCrest(initialsFromName(entry.name))} alt="" width={40} height={40} className="size-10 shrink-0 object-contain" />
               <span className="min-w-0">
                 <span className="block break-words font-semibold leading-tight">{entry.name}</span>
-                <span className="block text-xs text-muted-foreground">{getLeague(entry.leagueId).name}</span>
+                <span className="block text-xs text-muted-foreground">{[getLeague(entry.leagueId).name, european.cup?.name].filter(Boolean).join(' · ')}</span>
               </span>
             </Link>
           </h3>
@@ -95,7 +112,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
                 {running ? (
                   <p className="font-semibold text-live">{running.minute === 'HT' ? t('halftimeShort') : running.minute || t('liveShort')}</p>
                 ) : (
-                  <p className="text-muted-foreground">{kickoffLabel(next, t)}</p>
+                  <p className="text-muted-foreground">{cupName(next)}{kickoffLabel(next, t)}</p>
                 )}
               </>
             ) : (
@@ -106,7 +123,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
             {last ? (
               <>
                 <Pairing match={last} />
-                <p className="text-muted-foreground">{formatDate(last.utcDate)}</p>
+                <p className="text-muted-foreground">{cupName(last)}{formatDate(last.utcDate)}</p>
               </>
             ) : (
               <p className="text-muted-foreground">{t('noLastResult')}</p>

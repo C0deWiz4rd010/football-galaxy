@@ -80,7 +80,8 @@ export const leagues: League[] = [
 
 export const defaultLeagueId: LeagueId = 'premier-league'
 
-export function getLeague(leagueId: string | undefined) {
+/** Takes no cup id on purpose: `getCompetition` names those. */
+export function getLeague(leagueId: LeagueId | undefined) {
   return leagues.find((league) => league.id === leagueId) ?? leagues[0]!
 }
 

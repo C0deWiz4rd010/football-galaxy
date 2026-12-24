@@ -16,7 +16,7 @@ const persistOptions = createPersistOptions()
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>
         <PaletteProvider>
           <DataSourceProvider>
             <LocaleProvider>

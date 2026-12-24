@@ -23,12 +23,12 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { useNow } from '@/hooks/useNow'
 import { useUrlState } from '@/hooks/useUrlState'
 import type { MessageKey } from '@/i18n/de'
-import { leagues } from '@/lib/leagues'
+import { competitions, isCupId } from '@/lib/competitions'
 import { filterMatches, groupDay, isAfterMidnight, TODAY_FILTERS, type TodayFilter } from '@/lib/today'
 import { cn } from '@/lib/utils'
 import { requestedDay } from '@/services/espn/endpoints'
 
-const ALL_LEAGUES = leagues.map((league) => league.id)
+const ALL_COMPETITIONS = competitions.map(({ id }) => id)
 
 const FILTER_LABEL: Record<TodayFilter, MessageKey> = {
   all: 'allOption',
@@ -45,7 +45,7 @@ export default function TodayPage() {
   const day = requestedDay(params.toString(), now)
   const [filter, setFilter] = useUrlState('filter', TODAY_FILTERS, 'all')
 
-  const board = useDayBoard(ALL_LEAGUES, day, { withPreviousDay: day === today && isAfterMidnight(now) })
+  const board = useDayBoard(ALL_COMPETITIONS, day, { withPreviousDay: day === today && isAfterMidnight(now) })
   const { teams, matches: followedMatches } = useFavorites()
   const followed = useMemo(
     () => ({ teams: new Set(teams.map((team) => team.id)), matches: new Set(followedMatches.map((match) => match.id)) }),
@@ -54,7 +54,8 @@ export default function TodayPage() {
   const shown = useMemo(() => filterMatches(board.matches, filter, followed), [board.matches, filter, followed])
   const groups = useMemo(() => groupDay(shown, followed), [shown, followed])
   const liveCount = filterMatches(board.matches, 'live', followed).length
-  const followedMissing = [...teams, ...followedMatches].some((entry) => board.failed.includes(entry.leagueId))
+  // Any followed club may play in a cup that failed.
+  const followedMissing = [...teams, ...followedMatches].some((entry) => board.failed.includes(entry.leagueId)) || (teams.length > 0 && board.failed.some(isCupId))
   const heading = useKeepFocus(params.toString(), followedMatches)
 
   const newGoals = useNewGoals(board)
@@ -154,10 +155,10 @@ export default function TodayPage() {
             incomplete={board.failed.length > 0}
             onShowAll={() => setFilter('all')}
           />
-        ) : board.failed.length === ALL_LEAGUES.length ? (
+        ) : board.failed.length === ALL_COMPETITIONS.length ? (
           <EmptyState icon={AlertCircle} headingAs="h2" title={t('matchesLoadFailed')} description={t('loadFailedDescription')} />
         ) : (
-          <EmptyDay leagueIds={ALL_LEAGUES} reported={board.failed} day={day} today={today} now={now} />
+          <EmptyDay leagueIds={ALL_COMPETITIONS} reported={board.failed} day={day} today={today} now={now} />
         )}
       </div>
     </PageWrapper>

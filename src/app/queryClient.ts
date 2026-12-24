@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
-import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client'
+import { type PersistQueryClientOptions, removeOldestQuery } from '@tanstack/react-query-persist-client'
 
 import { toast } from '@/components/ui/toast'
 import { isNotFoundError } from '@/services/errors'
@@ -16,7 +16,7 @@ export function createQueryClient() {
       // last good data visible silently.
       onError: (error, query) => {
         if (query.state.data !== undefined || isNotFoundError(error) || query.meta?.silent) return
-        toast({ titleKey: 'loadFailedTitle', description: error.message })
+        toast({ titleKey: 'loadFailedTitle', descriptionKey: 'loadFailedDescription' })
       },
     }),
     defaultOptions: {
@@ -54,6 +54,9 @@ export function createPersistOptions(): Omit<PersistQueryClientOptions, 'queryCl
       storage: typeof window === 'undefined' ? undefined : safeLocalStorage(),
       key: 'fg-query-cache',
       throttleTime: 2000,
+      // All five leagues take about 1.9 of the 5 million characters a browser
+      // allows. Should it ever be too much, the oldest entries go first.
+      retry: removeOldestQuery,
     }),
     maxAge: PERSIST_MAX_AGE_MS,
     // A new deploy may change data shapes: start from a clean cache.

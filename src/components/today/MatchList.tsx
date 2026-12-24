@@ -1,27 +1,28 @@
 import { CircleDot } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { calledOffKey, EventPlayer } from '@/components/league/matchLabels'
-import { AssetImage } from '@/components/shared/AssetImage'
+import { MatchLink } from '@/components/league/MatchLink'
+import { ScoreNote } from '@/components/league/ScoreNote'
+import { calledOffKey, EventPlayer, liveClock } from '@/components/league/matchLabels'
 import { MatchStar } from '@/components/shared/MatchStar'
+import { TeamCrest } from '@/components/shared/TeamCrest'
 import { useLocale } from '@/contexts/LocaleContext'
-import { getCrestSources } from '@/lib/assetSources'
-import { getLeague } from '@/lib/leagues'
+import { getCompetition } from '@/lib/competitions'
+import { clubPath, matchPath } from '@/lib/matchPath'
 import { eventLines } from '@/lib/today'
 import { cn, currentLocaleTag } from '@/lib/utils'
-import { createTeamCrest } from '@/lib/visualAssets'
-import type { Match, MatchEvent, Team } from '@/services/types'
+import type { Club as ClubData, Match, MatchEvent } from '@/services/types'
 
 /** Kick-off time, running minute or outcome. */
 function MatchStatus({ match, showLeague }: { match: Match; showLeague?: boolean }) {
   const { t } = useLocale()
-  const league = getLeague(match.leagueId)
+  const league = getCompetition(match.leagueId)
   return (
     <div className="flex min-h-11 w-16 shrink-0 flex-col justify-center text-xs tabular-nums">
       {match.status === 'LIVE' ? (
         <span className="flex items-center gap-1.5 font-semibold text-live">
           <span className="size-1.5 shrink-0 rounded-full bg-live" aria-hidden />
-          {match.minute === 'HT' ? t('halftimeShort') : match.minute || t('liveShort')}
+          {liveClock(match, t)}
         </span>
       ) : match.status === 'FINISHED' ? (
         <span className="text-muted-foreground">{t('wcFullTimeShort')}</span>
@@ -44,29 +45,28 @@ function MatchStatus({ match, showLeague }: { match: Match; showLeague?: boolean
   )
 }
 
-function ClubLink({ team, side }: { team: Team; side: MatchEvent['side'] }) {
-  return (
-    <Link
-      to={`/${team.leagueId}/team/${team.id}`}
-      aria-label={team.name}
-      title={team.name}
-      className={cn(
-        'flex min-h-11 min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2',
-        // Crests meet at the score; the name follows outwards.
-        side === 'home' && 'flex-row-reverse text-right',
-      )}
-    >
-      <AssetImage
-        src={team.crest}
-        fallbackSrc={[...getCrestSources(team), createTeamCrest(team.shortName, team.primaryColor, team.secondaryColor)]}
-        alt=""
-        width={22}
-        height={22}
-        className="size-[22px] shrink-0 object-contain"
-      />
+/** Part of the row's link to the match; links to the club only when the match has no page. */
+function Club({ team, side, linked }: { team: ClubData; side: MatchEvent['side']; linked: boolean }) {
+  // Crests meet at the score; the name follows outwards.
+  const className = cn('flex min-h-11 min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium sm:gap-2', side === 'home' && 'flex-row-reverse text-right')
+  const content = (
+    <>
+      <TeamCrest team={team} size={22} />
       {/* From md the sidebar takes the width that full names need. */}
       <span className="truncate lg:hidden">{team.shortName}</span>
       <span className="hidden truncate lg:block">{team.name}</span>
+    </>
+  )
+  const path = linked ? clubPath(team) : undefined
+  if (!path) return <div className={className}>{content}</div>
+  return (
+    <Link
+      to={path}
+      aria-label={team.name}
+      title={team.name}
+      className={cn(className, 'hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}
+    >
+      {content}
     </Link>
   )
 }
@@ -96,12 +96,14 @@ function SideEvents({ match, side }: { match: Match; side: MatchEvent['side'] })
 function MatchRow({ match, showLeague, newGoal }: { match: Match; showLeague?: boolean; newGoal: boolean }) {
   const { t } = useLocale()
   const played = match.status === 'LIVE' || match.status === 'FINISHED'
+  const text = played ? `${match.homeScore ?? '–'}:${match.awayScore ?? '–'}` : '–'
+  const linksClubs = !matchPath(match)
   return (
-    <li data-match={match.id} className="flex items-start gap-1 px-2 sm:px-3">
+    <li data-match={match.id} className="relative flex items-start gap-1 px-2 sm:px-3">
       <MatchStatus match={match} showLeague={showLeague} />
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1 sm:gap-x-2">
-        <ClubLink team={match.homeTeam} side="home" />
-        <div className="flex min-h-11 min-w-12 flex-col items-center justify-center">
+        <Club team={match.homeTeam} side="home" linked={linksClubs} />
+        <MatchLink match={match} text={text} className="flex min-h-11 min-w-12 flex-col items-center justify-center">
           <span
             className={cn(
               'rounded-sm px-1.5 text-base tabular-nums',
@@ -109,7 +111,7 @@ function MatchRow({ match, showLeague, newGoal }: { match: Match; showLeague?: b
               newGoal ? 'fg-goal text-foreground' : match.status === 'LIVE' && 'text-live',
             )}
           >
-            {played ? `${match.homeScore ?? '–'}:${match.awayScore ?? '–'}` : '–'}
+            {text}
           </span>
           {/* Screen readers hear the goal from the page's live region. */}
           {newGoal ? (
@@ -117,12 +119,13 @@ function MatchRow({ match, showLeague, newGoal }: { match: Match; showLeague?: b
               {t('eventGoal')}!
             </span>
           ) : null}
-        </div>
-        <ClubLink team={match.awayTeam} side="away" />
+          <ScoreNote match={match} />
+        </MatchLink>
+        <Club team={match.awayTeam} side="away" linked={linksClubs} />
         <SideEvents match={match} side="home" />
         <SideEvents match={match} side="away" />
       </div>
-      <MatchStar match={match} />
+      <MatchStar match={match} className="relative z-sticky" />
     </li>
   )
 }

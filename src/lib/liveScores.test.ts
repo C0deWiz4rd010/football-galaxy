@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Match, Standing } from '@/services/types'
 import { makeTeam } from '@/test/fixtures'
 
-import { dayPollInterval, mergeScores, pollInterval, sortForTicker } from './liveScores'
+import { currentMatch, dayPollInterval, mergeScores, pollInterval, sortForTicker } from './liveScores'
 import { buildLiveTable } from './liveTable'
 
 const NOW = Date.parse('2026-12-26T15:30:00Z')
@@ -24,6 +24,36 @@ describe('mergeScores', () => {
   it('never turns a finished match back into a running one', () => {
     const final = match('1', 'FINISHED', -120, { homeScore: 3 })
     expect(mergeScores([final], [match('1', 'LIVE', -120, { homeScore: 2 })])).toEqual([final])
+  })
+})
+
+describe('currentMatch', () => {
+  const goal = { id: 'g', minute: "9'", type: 'goal' as const, side: 'home' as const, playerName: 'A' }
+
+  it('shows the score of the day list, with the matchday of the season list', () => {
+    const shown = currentMatch(match('1', 'SCHEDULED', -20, { matchday: 18 }), match('1', 'LIVE', -20, { homeScore: 2 }), match('1', 'LIVE', -20, { homeScore: 1, venue: 'Park' }))
+    expect(shown).toMatchObject({ status: 'LIVE', homeScore: 2, matchday: 18, venue: 'Park' })
+  })
+
+  it('follows the source that is further along', () => {
+    const live = match('1', 'LIVE', -120, { homeScore: 1 })
+    const final = match('1', 'FINISHED', -120, { homeScore: 2 })
+    expect(currentMatch(undefined, live, final)).toMatchObject({ status: 'FINISHED', homeScore: 2 })
+    expect(currentMatch(undefined, final, live)).toMatchObject({ status: 'FINISHED', homeScore: 2 })
+    expect(currentMatch(final, live, undefined)).toEqual(final)
+  })
+
+  it('takes events from the details only when they belong to the same score', () => {
+    const scored = match('1', 'LIVE', -20, { homeScore: 1 })
+    expect(currentMatch(undefined, scored, { ...scored, events: [goal] })?.events).toEqual([goal])
+    expect(currentMatch(undefined, { ...scored, homeScore: 2 }, { ...scored, events: [goal] })?.events).toEqual([])
+  })
+
+  it('works with any single source', () => {
+    const only = match('1', 'SCHEDULED', 60)
+    expect(currentMatch(only, undefined, undefined)).toEqual(only)
+    expect(currentMatch(undefined, undefined, only)).toEqual(only)
+    expect(currentMatch(undefined, undefined, undefined)).toBeUndefined()
   })
 })
 

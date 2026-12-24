@@ -1,7 +1,7 @@
-import { leagues } from '@/lib/leagues'
+import { competitions } from '@/lib/competitions'
 import { sortForTicker } from '@/lib/liveScores'
 import { localDayKey } from '@/lib/matches'
-import type { LeagueId, Match, MatchEvent } from '@/services/types'
+import type { CompetitionId, Match, MatchEvent } from '@/services/types'
 
 export const TODAY_FILTERS = ['all', 'live', 'finished', 'favorites'] as const
 export type TodayFilter = (typeof TODAY_FILTERS)[number]
@@ -11,7 +11,7 @@ export interface Followed {
   matches: ReadonlySet<string>
 }
 
-const isFollowed = (match: Match, followed: Followed) =>
+export const isFollowed = (match: Match, followed: Followed) =>
   followed.matches.has(match.id) || followed.teams.has(match.homeTeam.id) || followed.teams.has(match.awayTeam.id)
 
 export function filterMatches(matches: Match[], filter: TodayFilter, followed: Followed): Match[] {
@@ -30,7 +30,7 @@ export function filterMatches(matches: Match[], filter: TodayFilter, followed: F
 export interface DayGroups {
   favorites: Match[]
   running: Match[]
-  leagues: Array<{ leagueId: LeagueId; matches: Match[] }>
+  leagues: Array<{ leagueId: CompetitionId; matches: Match[] }>
 }
 
 /** By kick-off, called-off matches last. */
@@ -39,15 +39,15 @@ export function sortByKickoff(matches: Match[]): Match[] {
   return [...matches].sort((a, b) => calledOff(a) - calledOff(b) || a.utcDate.localeCompare(b.utcDate))
 }
 
-/** Splits a day into followed, running and all other matches by league; each match appears once. */
+/** Splits a day into followed, running and all other matches by competition; each match appears once. */
 export function groupDay(matches: Match[], followed: Followed): DayGroups {
   const others = matches.filter((match) => !isFollowed(match, followed))
   const rest = others.filter((match) => match.status !== 'LIVE')
   return {
     favorites: sortForTicker(matches.filter((match) => isFollowed(match, followed))),
     running: sortByKickoff(others.filter((match) => match.status === 'LIVE')),
-    leagues: leagues
-      .map((league) => ({ leagueId: league.id, matches: sortByKickoff(rest.filter((match) => match.leagueId === league.id)) }))
+    leagues: competitions
+      .map(({ id }) => ({ leagueId: id, matches: sortByKickoff(rest.filter((match) => match.leagueId === id)) }))
       .filter((group) => group.matches.length > 0),
   }
 }

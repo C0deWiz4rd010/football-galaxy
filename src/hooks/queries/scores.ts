@@ -8,7 +8,7 @@ import { localDayKey, shiftDay } from '@/lib/matches'
 import { isAfterMidnight, matchDaysAround } from '@/lib/today'
 import { getDayScores, getMonthScores, type Scores } from '@/services/espn/scores'
 import { queryKeys } from '@/services/queryKeys'
-import type { LeagueId } from '@/services/types'
+import type { CompetitionId } from '@/services/types'
 
 /** After a failed load; the page names the league meanwhile. */
 const RETRY_MS = 60_000
@@ -32,7 +32,7 @@ const hasLive = (scores: Scores | undefined) => Boolean(scores?.matches.some((ma
  * `dayPollInterval`) and pauses while the tab is hidden; returning to the tab
  * or to the network refreshes at once.
  */
-export const dayScoresQuery = (leagueId: LeagueId | undefined, day: string) =>
+export const dayScoresQuery = (leagueId: CompetitionId | undefined, day: string) =>
   queryOptions<Scores>({
     queryKey: queryKeys.scores(leagueId, day),
     queryFn: async (context) => {
@@ -61,17 +61,21 @@ export function useToday(): string {
   return localDayKey(new Date(useNow()).toISOString())
 }
 
-export function useTodayScores(leagueId: LeagueId | undefined) {
-  return useQuery(dayScoresQuery(leagueId, useToday()))
+export function useDayScores(competitionId: CompetitionId | undefined, day: string) {
+  return useQuery(dayScoresQuery(competitionId, day))
+}
+
+export function useTodayScores(competitionId: CompetitionId | undefined) {
+  return useDayScores(competitionId, useToday())
 }
 
 export interface ScoreBoard {
   matches: Scores['matches']
   /** Leagues whose last request failed (their matches may be missing or old). */
-  failed: LeagueId[]
+  failed: CompetitionId[]
   fetchedAt: number | undefined
   /** The same per league, for comparing scores (see `useNewGoals`). */
-  leagueFetchedAt: Partial<Record<LeagueId, number>>
+  leagueFetchedAt: Partial<Record<CompetitionId, number>>
   servedStale: boolean
   isPending: boolean
   isFetching: boolean
@@ -82,7 +86,7 @@ export interface ScoreBoard {
  * Joins one result per league. `results` may continue with a second round for
  * the previous day, of which only running matches count.
  */
-function combineScores(leagueIds: LeagueId[], results: Array<UseQueryResult<Scores>>): ScoreBoard {
+function combineScores(leagueIds: CompetitionId[], results: Array<UseQueryResult<Scores>>): ScoreBoard {
   const leagueOf = (index: number) => leagueIds[index % leagueIds.length]!
   const leagueFetchedAt: ScoreBoard['leagueFetchedAt'] = {}
   const loaded = results.flatMap(({ data }, index) => {
@@ -116,7 +120,7 @@ interface DayBoardOptions {
 }
 
 /** Matches of several leagues on one day; one failing league never hides the others. */
-export function useDayBoard(leagueIds: LeagueId[], day: string, { enabled = true, withPreviousDay = false }: DayBoardOptions = {}): ScoreBoard {
+export function useDayBoard(leagueIds: CompetitionId[], day: string, { enabled = true, withPreviousDay = false }: DayBoardOptions = {}): ScoreBoard {
   const days = withPreviousDay ? [day, shiftDay(day, -1)] : [day]
   return useQueries({
     queries: days.flatMap((shown) => leagueIds.map((leagueId) => ({ ...dayScoresQuery(leagueId, shown), enabled }))),
@@ -130,7 +134,7 @@ function monthAfter(day: string, offset: number): string {
   return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7).replace('-', '')
 }
 
-function useMonthBoard(leagueIds: LeagueId[], month: string, enabled: boolean) {
+function useMonthBoard(leagueIds: CompetitionId[], month: string, enabled: boolean) {
   const board = useQueries({
     queries: leagueIds.map((leagueId) =>
       queryOptions<Scores>({
@@ -159,7 +163,7 @@ function useMonthBoard(leagueIds: LeagueId[], month: string, enabled: boolean) {
  * next one is only loaded when the one before has no later match; three months
  * ahead cover the summer break.
  */
-export function useMatchDaySearch(leagueIds: LeagueId[], day: string) {
+export function useMatchDaySearch(leagueIds: CompetitionId[], day: string) {
   const goesOn = (board: ReturnType<typeof useMonthBoard>) =>
     // With every league failing, more requests would not find anything either.
     board.enabled && !board.isPending && board.failed.length < leagueIds.length && !matchDaysAround(board.matches, day).next

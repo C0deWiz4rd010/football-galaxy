@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, 
 import { axisTick, chartColors, tooltipProps, useChartMotion } from '@/components/charts/chartTheme'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useLocale } from '@/contexts/LocaleContext'
+import { currentLocaleTag, formatNumber } from '@/lib/utils'
 import type { Player } from '@/services/types'
 
 /**
@@ -21,6 +22,9 @@ export function PerformanceChart({ player }: { player: Player }) {
     { name: t('cards'), value: perGame(yellowCards + redCards) },
   ]
 
+  // Four empty bars say nothing the tiles above do not.
+  if (goals + assists + yellowCards + redCards === 0) return null
+
   return (
     <section className="stat-card">
       <div className="mb-4">
@@ -32,10 +36,10 @@ export function PerformanceChart({ player }: { player: Player }) {
           <BarChart data={data} margin={{ top: 16, left: -20, right: 8 }}>
             <CartesianGrid vertical={false} stroke={chartColors.grid} />
             <XAxis dataKey="name" tick={axisTick} />
-            <YAxis tick={axisTick} />
-            <Tooltip {...tooltipProps} />
+            <YAxis tick={axisTick} tickFormatter={(value: number) => value.toLocaleString(currentLocaleTag())} />
+            <Tooltip {...tooltipProps} formatter={(value) => formatNumber(Number(value), 2)} />
             <Bar {...chartMotion} dataKey="value" name={t('perAppearance')} fill={chartColors.primary} radius={[4, 4, 0, 0]}>
-              <LabelList dataKey="value" position="top" className="fill-foreground text-xs" />
+              <LabelList dataKey="value" position="top" formatter={(value: unknown) => formatNumber(Number(value), 2)} className="fill-foreground text-xs" />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

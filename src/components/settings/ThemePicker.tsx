@@ -71,7 +71,7 @@ export function ThemePicker() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight">{item.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+              <p className="text-xs text-muted-foreground">{t(item.descriptionKey)}</p>
             </div>
           </button>
         )

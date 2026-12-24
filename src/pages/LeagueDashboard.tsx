@@ -1,15 +1,12 @@
-import { type ReactNode, useMemo, useRef } from 'react'
+import { lazy, Suspense, useMemo, useRef } from 'react'
 
 import { useQueryClient } from '@tanstack/react-query'
 
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
-  Flame,
-  Shield,
   Sparkles,
   Star,
-  Target,
   Zap,
 } from 'lucide-react'
 
@@ -28,71 +25,35 @@ import { Freshness } from '@/components/shared/Freshness'
 import { ErrorState, NotFoundState } from '@/components/shared/StatusStates'
 import { LeagueDashboardSkeleton } from '@/components/shared/LeagueDashboardSkeleton'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
+import { Segmented } from '@/components/shared/Segmented'
 import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useDataSource } from '@/contexts/DataSourceContext'
 import { refreshLeague, useLeagueTable } from '@/hooks/queries/football'
 import { useTodayScores } from '@/hooks/queries/scores'
+import { useFavorites } from '@/hooks/useFavorites'
+import { useNow } from '@/hooks/useNow'
 import { useSwipe } from '@/hooks/useSwipe'
-import { useUrlState } from '@/hooks/useUrlState'
+import { useUrlParam, useUrlState } from '@/hooks/useUrlState'
 import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { getLeague, isLeagueId, leagueCountryKey, leagues } from '@/lib/leagues'
-import { cn } from '@/lib/utils'
 import { createLeagueLogo, createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
+import { featuredMatch } from '@/lib/featuredMatch'
 import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
-import type { LeagueId, Standing } from '@/services/types'
+import type { LeagueId } from '@/services/types'
 
 const TABLE_VIEWS = ['live', 'official'] as const satisfies readonly TableView[]
 
-function getFormPoints(standing: Standing) {
-  return standing.form.reduce((total, item) => {
-    if (item.result === 'W') {
-      return total + 3
-    }
+const TABS = ['overview', 'matches', 'table', 'stats'] as const
+type Tab = (typeof TABS)[number]
+const TABLE_MODES = ['now', 'journey', 'calculator'] as const
+type TableMode = (typeof TABLE_MODES)[number]
 
-    if (item.result === 'D') {
-      return total + 1
-    }
-
-    return total
-  }, 0)
-}
-
-const statTone = {
-  primary: { icon: 'bg-primary/12 text-primary', text: 'text-primary' },
-  warning: { icon: 'bg-warning/12 text-warning-fg', text: 'text-warning-fg' },
-  info: { icon: 'bg-info/12 text-info-fg', text: 'text-info-fg' },
-  success: { icon: 'bg-success/12 text-success-fg', text: 'text-success-fg' },
-} as const
-
-function SummaryStat({
-  label,
-  team,
-  stat,
-  icon,
-  tone,
-}: {
-  label: string
-  team: string
-  stat: string
-  icon: ReactNode
-  tone: keyof typeof statTone
-}) {
-  return (
-    <div className="surface-soft min-w-0 rounded-lg p-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <span aria-hidden className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-sm [&_svg]:h-3.5 [&_svg]:w-3.5', statTone[tone].icon)}>
-          {icon}
-        </span>
-        <p className="truncate text-2xs uppercase tracking-eyebrow text-muted-foreground">{label}</p>
-      </div>
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-semibold leading-tight">{team}</p>
-        <p className={cn('shrink-0 font-mono text-lg font-bold leading-none tabular-nums', statTone[tone].text)}>{stat}</p>
-      </div>
-    </div>
-  )
-}
+// Loaded when opened: the chart library and the calculator are not needed for the table.
+const SeasonJourney = lazy(() => import('@/components/league/SeasonJourney'))
+const TableCalculator = lazy(() => import('@/components/league/TableCalculator'))
 
 export default function LeagueDashboard() {
   const { leagueId } = useParams()
@@ -105,7 +66,7 @@ function LeaguePage({ leagueId }: { leagueId: LeagueId }) {
   const pageRef = useRef<HTMLDivElement>(null)
   useSwipe(pageRef, (step) => {
     const next = leagues[leagues.findIndex((league) => league.id === leagueId) + step]
-    if (next) navigate(`/${next.id}`)
+    if (next) void navigate(`/${next.id}`)
   })
   return (
     <div ref={pageRef} className="space-y-4">
@@ -121,10 +82,16 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
   const queryClient = useQueryClient()
   // Season results load after the table and only enrich it with the form
   // column, so they never delay the first paint.
-  const { summary, matches: seasonMatches, official, live, mismatches } = useLeagueTable(leagueId)
+  const { summary, matches: seasonMatches, matchesQuery, official, live, mismatches } = useLeagueTable(leagueId)
   const { data, isPending, isFetching, error, refetch } = summary
   const { data: scores } = useTodayScores(leagueId)
   const [view, setView] = useUrlState<TableView>('table', TABLE_VIEWS, 'live')
+  // Links to a round from before the tabs still open the fixtures.
+  const [round] = useUrlParam('round')
+  const [tab, setTab] = useUrlState<Tab>('tab', TABS, round ? 'matches' : 'overview')
+  const [mode, setMode] = useUrlState<TableMode>('mode', TABLE_MODES, 'now')
+  const favorites = useFavorites()
+  const now = useNow()
   const shownLive = view === 'live' ? live : null
   // The official matchday once its numbers are in; the table-based estimate until then.
   const officialMatchday = useMemo(() => {
@@ -153,22 +120,11 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
   const standings = shownLive?.standings ?? official
   const topScorers = data.topScorers ?? []
   const topAssists = data.topAssists ?? []
-  // The same object every other view shows, with today's score.
-  const featuredId = data.recentMatches[0]?.id
-  const featuredMatch = seasonMatches?.find((match) => match.id === featuredId) ?? data.recentMatches[0]
+  const followed = { teams: new Set(favorites.teams.map((team) => team.id)), matches: new Set(favorites.matches.map((match) => match.id)) }
+  const featured = featuredMatch(seasonMatches ?? data.recentMatches, standings, followed, now)
   const runningCount = scores?.matches.filter((match) => match.status === 'LIVE').length ?? 0
   const leadersUnavailable = Boolean(data.unavailable?.includes('leaders'))
   const matchday = officialMatchday ?? data.season.currentMatchday
-  const leader = standings[0]
-  const topAttack = standings.length > 0
-    ? [...standings].sort((left, right) => right.goalsFor - left.goalsFor)[0]
-    : undefined
-  const topDefense = standings.length > 0
-    ? [...standings].sort((left, right) => left.goalsAgainst - right.goalsAgainst)[0]
-    : undefined
-  const formLeader = standings.length > 0
-    ? [...standings].sort((left, right) => getFormPoints(right) - getFormPoints(left))[0]
-    : undefined
   const playmaker = topAssists[0]
   const scorer = topScorers[0]
   const spotlightPlayer = scorer?.player ?? playmaker?.player
@@ -222,48 +178,86 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4">
-          <SummaryStat
-            label={t('leader')}
-            team={leader ? leader.team.shortName : t('noStandings')}
-            stat={leader ? `${leader.points} ${t('pointsShort')}` : '-'}
-            icon={<Star className="h-4 w-4" />}
-            tone="primary"
-          />
-          <SummaryStat
-            label={t('bestAttack')}
-            team={topAttack ? topAttack.team.shortName : t('noScoringData')}
-            stat={topAttack ? String(topAttack.goalsFor) : '-'}
-            icon={<Target className="h-4 w-4" />}
-            tone="warning"
-          />
-          <SummaryStat
-            label={t('bestDefense')}
-            team={topDefense ? topDefense.team.shortName : t('noDefendingData')}
-            stat={topDefense ? String(topDefense.goalsAgainst) : '-'}
-            icon={<Shield className="h-4 w-4" />}
-            tone="info"
-          />
-          <SummaryStat
-            label={t('formMonster')}
-            team={formLeader ? formLeader.team.shortName : t('waitingTrendData')}
-            stat={formLeader ? `${getFormPoints(formLeader)}/15` : '-'}
-            icon={<Flame className="h-4 w-4" />}
-            tone="success"
-          />
-        </div>
       </StaggerGridItem>
 
-      <StaggerGridItem as="section" className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
-        <LeagueTable
-          standings={standings}
-          live={shownLive}
-          view={live ? view : undefined}
-          onViewChange={setView}
-          mismatches={shownLive ? undefined : mismatches}
-        />
+      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+        <TabsList aria-label={t('leagueSections')} className="flex h-auto w-full sm:inline-flex sm:w-auto">
+          {([['overview', 'tabOverview'], ['matches', 'tabMatches'], ['table', 'tabTable'], ['stats', 'tabStatistics']] as const).map(([value, label]) => (
+            <TabsTrigger key={value} value={value} className="min-h-11 flex-1 px-1.5 sm:px-4">
+              {t(label)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-        <aside className="grid gap-3 self-start">
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+            <LeagueTable
+              standings={standings}
+              live={shownLive}
+              view={live ? view : undefined}
+              onViewChange={setView}
+              mismatches={shownLive ? undefined : mismatches}
+            />
+            <aside className="grid gap-3 self-start">
+              <MatchOfTheDay match={featured} />
+              <TopScorersCard title={t('topScorers')} items={topScorers} compact unavailable={leadersUnavailable} />
+              <TopAssistsCard items={topAssists} compact unavailable={leadersUnavailable} />
+            </aside>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+        <Link to="/teams" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
+          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('explore')}</span>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t('teamsExplorer')}</span>
+            <Sparkles className="h-4 w-4 text-sky-400" />
+          </div>
+        </Link>
+        <Link to="/players" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
+          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('explore')}</span>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t('playersExplorer')}</span>
+            <Zap className="h-4 w-4 text-amber-400" />
+          </div>
+        </Link>
+        <Link to="/compare" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
+          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('teamMatchups')}</span>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t('playerMatchups')}</span>
+            <ArrowRight className="h-4 w-4 text-violet-400" />
+          </div>
+        </Link>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="matches">
+          <MatchweekCard matches={seasonMatches} />
+        </TabsContent>
+
+        <TabsContent value="table" className="space-y-4">
+          <Segmented label={t('tableMode')} value={mode} onChange={setMode} options={[['now', t('modeNow')], ['journey', t('modeJourney')], ['calculator', t('modeCalculator')]]} />
+          {mode === 'now' ? (
+            <LeagueTable
+              standings={standings}
+              live={shownLive}
+              view={live ? view : undefined}
+              onViewChange={setView}
+              mismatches={shownLive ? undefined : mismatches}
+              matches={seasonMatches}
+            />
+          ) : matchesQuery.isPending ? (
+            <Skeleton className="h-96 rounded-lg" />
+          ) : matchesQuery.isError && !seasonMatches ? (
+            <ErrorState title={t('couldNotLoadLeague')} description={matchesQuery.error.message} onRetry={() => void matchesQuery.refetch()} />
+          ) : (
+            // A league change starts over: other clubs, other stored entries.
+            <Suspense key={leagueId} fallback={<Skeleton className="h-96 rounded-lg" />}>
+              {mode === 'journey' ? <SeasonJourney standings={official} matches={seasonMatches} /> : <TableCalculator standings={official} matches={seasonMatches} />}
+            </Suspense>
+          )}
+        </TabsContent>
+
+        <TabsContent value="stats" className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+          <TeamStatsCard standings={standings} />
           <div className="stat-card overflow-hidden p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -323,44 +317,13 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
             )}
           </div>
 
-          <TopScorersCard title={t('topScorers')} items={topScorers} compact unavailable={leadersUnavailable} />
-          <TopAssistsCard items={topAssists} compact unavailable={leadersUnavailable} />
-          <MatchOfTheDay match={featuredMatch} />
-        </aside>
-      </StaggerGridItem>
-
-      <StaggerGridItem>
-        <MatchweekCard matches={seasonMatches} />
-      </StaggerGridItem>
-
-      <StaggerGridItem className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
-        <FormTableCard standings={standings} />
-        <TeamStatsCard standings={standings} />
-      </StaggerGridItem>
-
-      <StaggerGridItem className="grid gap-2 sm:grid-cols-3">
-        <Link to="/teams" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
-          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('explore')}</span>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium">{t('teamsExplorer')}</span>
-            <Sparkles className="h-4 w-4 text-sky-400" />
+          <TopScorersCard title={t('topScorers')} items={topScorers} unavailable={leadersUnavailable} />
+          <TopAssistsCard items={topAssists} unavailable={leadersUnavailable} />
+          <div className="xl:col-span-2">
+            <FormTableCard standings={official} />
           </div>
-        </Link>
-        <Link to="/players" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
-          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('explore')}</span>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium">{t('playersExplorer')}</span>
-            <Zap className="h-4 w-4 text-amber-400" />
-          </div>
-        </Link>
-        <Link to="/compare" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
-          <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('teamMatchups')}</span>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium">{t('playerMatchups')}</span>
-            <ArrowRight className="h-4 w-4 text-violet-400" />
-          </div>
-        </Link>
-      </StaggerGridItem>
+        </TabsContent>
+      </Tabs>
     </StaggerGrid>
   )
 }

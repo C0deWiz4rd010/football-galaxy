@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FavoriteEntry } from '@/contexts/FavoritesContext'
 import { dayScoresQuery } from '@/hooks/queries/scores'
 import { queryKeys } from '@/services/queryKeys'
-import type { LeagueId, Match } from '@/services/types'
+import type { CompetitionId, LeagueId, Match } from '@/services/types'
 import { makeTeam } from '@/test/fixtures'
 import { createTestQueryClient, renderRoute } from '@/test/renderWithProviders'
 
@@ -22,7 +22,7 @@ const match = (leagueId: LeagueId, status: Match['status'], extra: Partial<Match
   homeTeam: makeTeam(0, leagueId), awayTeam: makeTeam(1, leagueId), events: [],
   ...(status === 'LIVE' || status === 'FINISHED' ? { homeScore: 2, awayScore: 1 } : {}), ...(status === 'LIVE' ? { minute: 'HT' } : {}), ...extra,
 })
-const onlyIn = (leagueId: LeagueId, ...matches: Match[]) => async (asked: LeagueId) => scores(asked === leagueId ? matches : [])
+const onlyIn = (leagueId: LeagueId, ...matches: Match[]) => async (asked: CompetitionId) => scores(asked === leagueId ? matches : [])
 
 function Address() {
   const navigate = useNavigate()

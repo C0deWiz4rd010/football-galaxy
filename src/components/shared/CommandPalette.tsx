@@ -10,6 +10,7 @@ import { useLocale } from '@/contexts/LocaleContext'
 import { MIN_SEARCH_LENGTH, useFootballSearch } from '@/hooks/queries/search'
 import { useFavorites } from '@/hooks/useFavorites'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { cups } from '@/lib/competitions'
 import { getLeague, leagueCountryKey, leagues } from '@/lib/leagues'
 import { addRecentPick, clearRecentPicks, readRecentPicks, type RecentPick } from '@/lib/recentSearches'
 import { exploreNav, toolsNav, worldCupNav } from '@/app/navigation'
@@ -51,7 +52,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
 
   const go = useCallback(
     (to: string) => {
-      navigate(to)
+      void navigate(to)
       onOpenChange(false)
       setQuery('')
     },
@@ -64,11 +65,13 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   }
 
   const navigation = useMemo(
-    () =>
-      [...exploreNav, ...worldCupNav, ...toolsNav].map((item) => ({
+    () => [
+      ...cups.map((cup) => ({ to: `/${cup.id}`, label: cup.name })),
+      ...[...exploreNav, ...worldCupNav, ...toolsNav].map((item) => ({
         to: item.to,
         label: item.to.startsWith('/world-cup-2026') ? `${t('worldCup2026')} · ${t(item.labelKey)}` : t(item.labelKey),
       })),
+    ],
     [t],
   )
 
