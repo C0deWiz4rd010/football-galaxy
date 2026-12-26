@@ -1,8 +1,8 @@
-export type WorldCupDataProvider = 'football-data-org'
+import type { MatchDetails } from '../types'
+
+export type WorldCupDataProvider = 'espn'
 
 export type WorldCupMatchStatus = 'SCHEDULED' | 'LIVE' | 'FINISHED' | 'POSTPONED'
-
-export type WorldCupEventType = 'goal' | 'yellow' | 'red' | 'substitution' | 'var' | 'other'
 
 export interface DataQualityMeta {
   provider: WorldCupDataProvider
@@ -18,7 +18,6 @@ export interface WorldCupTeam {
   country: string
   flagUrl?: string
   group?: string
-  coach?: string
   placeholder?: boolean
 }
 
@@ -37,18 +36,6 @@ export interface WorldCupSquad {
   quality: DataQualityMeta
 }
 
-export interface WorldCupFixtureEvent {
-  id: string
-  minute: number
-  extraMinute?: number
-  type: WorldCupEventType
-  detail: string
-  teamId?: string
-  teamName?: string
-  playerName?: string
-  assistName?: string
-}
-
 export interface WorldCupScore {
   home?: number
   away?: number
@@ -57,32 +44,6 @@ export interface WorldCupScore {
 export type WorldCupMatchWinner = 'home' | 'away' | 'draw'
 /** How a finished match was settled: after 90 minutes, extra time or a shoot-out. */
 export type WorldCupDecidedBy = 'regular' | 'extra-time' | 'penalties'
-
-export interface WorldCupLineupPlayer {
-  id: string
-  name: string
-  number?: number
-  position?: string
-  grid?: string
-  captain?: boolean
-  substitute?: boolean
-}
-
-export interface WorldCupLineup {
-  teamId: string
-  teamName: string
-  formation?: string
-  coach?: string
-  starters: WorldCupLineupPlayer[]
-  substitutes: WorldCupLineupPlayer[]
-}
-
-export interface WorldCupMatchStatistic {
-  teamId: string
-  teamName: string
-  type: string
-  value: string | number
-}
 
 export type WorldCupStage = 'group' | 'round-of-32' | 'round-of-16' | 'quarter-final' | 'semi-final' | 'third-place' | 'final' | 'unknown'
 
@@ -95,7 +56,6 @@ export interface WorldCupFixture {
   status: WorldCupMatchStatus
   elapsed?: number
   referee?: string
-  timezone?: string
   venue?: string
   homeTeam: WorldCupTeam
   awayTeam: WorldCupTeam
@@ -113,9 +73,8 @@ export interface WorldCupFixture {
     extratime?: WorldCupScore
     penalty?: WorldCupScore
   }
-  events: WorldCupFixtureEvent[]
-  lineups?: WorldCupLineup[]
-  statistics?: WorldCupMatchStatistic[]
+  /** Course, line-ups and statistics: only on the page of the match. */
+  details?: Pick<MatchDetails, 'timeline' | 'lineups' | 'stats'>
   quality: DataQualityMeta
 }
 
@@ -189,9 +148,6 @@ export interface WorldCupProvider {
   getTeams(): Promise<WorldCupTeam[]>
   getTeam(teamId: string): Promise<{ team: WorldCupTeam; squad: WorldCupSquad; fixtures: WorldCupFixture[] }>
   getFixture(matchId: string): Promise<WorldCupFixture>
-  getFixtureLineups(matchId: string): Promise<WorldCupLineup[]>
-  getFixtureStatistics(matchId: string): Promise<WorldCupMatchStatistic[]>
-  getLiveFixtures(): Promise<WorldCupFixture[]>
   getBracket(): Promise<WorldCupBracketRound[]>
 }
 
@@ -202,9 +158,6 @@ export type WorldCupQueryName =
   | 'getTeams'
   | 'getTeam'
   | 'getFixture'
-  | 'getFixtureLineups'
-  | 'getFixtureStatistics'
-  | 'getLiveFixtures'
   | 'getBracket'
 
 export interface WorldCupQueryParams {

@@ -2,22 +2,31 @@ import { Link } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
 import { AssetImage } from '@/components/shared/AssetImage'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
+import { usePlayerPhoto } from '@/hooks/queries/playerPhotos'
 import { useLocale } from '@/contexts/LocaleContext'
-import { getCrestSources, getPlayerPhotoSources } from '@/lib/assetSources'
+import { getCrestSources } from '@/lib/assetSources'
 import { readableTextOn } from '@/lib/color'
 import { countryName } from '@/lib/countries'
 import { positionLabelKey } from '@/lib/positions'
-import { createPlayerAvatar, createTeamCrest, initialsFromName } from '@/lib/visualAssets'
+import { createTeamCrest } from '@/lib/visualAssets'
 import type { Player, Team } from '@/services/types'
 
 export function PlayerHeader({ player, team, action, backButton }: { player: Player; team?: Team; action?: React.ReactNode; backButton?: React.ReactNode }) {
   const { t, locale } = useLocale()
-  const playerFallback = createPlayerAvatar(initialsFromName(player.name), team?.primaryColor)
+  const { photo } = usePlayerPhoto(player.id, player.leagueId)
   return (
     <section className="stat-card relative p-4">
       {backButton ? <div className="mb-3">{backButton}</div> : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
-      <AssetImage src={player.photo} fallbackSrc={[...getPlayerPhotoSources(player), playerFallback]} alt={player.name} width={96} height={96} priority className="h-24 w-24 rounded-lg object-cover ring-2" style={{ "--tw-ring-color": team?.primaryColor ?? "hsl(var(--primary))" } as React.CSSProperties} />
+        <div className="shrink-0">
+          <PlayerPhoto player={player} color={team?.primaryColor} size={96} priority className="rounded-lg ring-2" style={{ '--tw-ring-color': team?.primaryColor ?? 'hsl(var(--primary))' } as React.CSSProperties} />
+          {photo?.creditUrl ? (
+            <a href={photo.creditUrl} target="_blank" rel="noreferrer" className="mt-1 block w-24 text-center text-2xs text-muted-foreground underline-offset-2 hover:underline">
+              {t('photoCredit')}
+            </a>
+          ) : null}
+        </div>
         <div className="min-w-0 flex-1 sm:min-w-64">
           <div className="flex items-center gap-2">
             {player.number ? (

@@ -9,8 +9,7 @@ afterEach(() => {
 describe('liveProxy config', () => {
   it('returns direct urls when no proxy is configured', () => {
     vi.stubEnv('VITE_LIVE_DATA_PROXY_URL', '')
-    vi.stubEnv('VITE_DISABLE_DEV_LIVE_PROXY', 'true')
-    const target = 'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/scoreboard'
+    const target = 'https://site.web.api.espn.com/apis/v2/sports/soccer/eng.1/scoreboard'
 
     expect(getLiveProxyConfig()).toEqual({
       baseUrl: undefined,
@@ -31,9 +30,9 @@ describe('liveProxy config', () => {
     )
   })
 
-  it('uses the local proxy by default during development', () => {
+  it('uses the local proxy in the mode of `npm run dev:all`', () => {
     vi.stubEnv('VITE_LIVE_DATA_PROXY_URL', '')
-    vi.stubEnv('VITE_DISABLE_DEV_LIVE_PROXY', '')
+    vi.stubEnv('MODE', 'proxy')
 
     expect(getLiveProxyConfig()).toEqual({
       baseUrl: 'http://localhost:8787/api/live',

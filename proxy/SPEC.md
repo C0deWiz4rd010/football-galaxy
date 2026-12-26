@@ -4,16 +4,16 @@ Two implementations follow this spec and share `proxy/rules.json`:
 
 | | File | Used for |
 |---|---|---|
-| Node | `proxy/football-data-proxy.mjs` | local development (`npm run proxy:dev`) |
+| Node | `proxy/live-proxy.mjs` | local development (`npm run dev:all`) |
 | PHP | `deploy/hostinger/api/live.php` | production on Hostinger shared hosting |
 
 Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… node --test proxy/tests/proxy.test.mjs`).
 
 ## Why a proxy
 
-- The football-data.org key must stay on the server.
-- Every visitor shares that key's **10 requests per minute**, so the budget is enforced here, not in the browser.
-- A server cache answers most requests, which keeps the first paint fast (LCP) and survives upstream outages.
+It is optional. Every source is free, needs no key and allows direct requests from the browser. The
+proxy adds a server cache shared by all visitors: fewer requests to the sources, smaller responses,
+and a stored copy that survives upstream outages.
 
 ## Endpoint
 
@@ -24,7 +24,7 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 | `OPTIONS {base}` | `204` (CORS preflight) |
 | any other method | `405` |
 
-`{base}` is `/api/live` (Node) or `/api/live.php` (PHP); the app takes it from `VITE_LIVE_DATA_PROXY_URL`.
+`{base}` is `/api/live` (Node) or `/api/live.php` (PHP); the app takes it from `VITE_LIVE_DATA_PROXY_URL` and asks the sources directly when that is empty.
 
 ## Request checks (in this order)
 
@@ -36,8 +36,6 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 ## Upstream call
 
 - Only `GET`, no cookies, a fixed `User-Agent`, `Accept: application/json`. Redirects are **not** followed (none of the used endpoints redirect; following them would let an allowed host point the proxy elsewhere).
-- `X-Auth-Token` is added for `api.football-data.org` only, from `FOOTBALL_DATA_API_KEY`.
-- **Upstream budget**: `rules.upstreamBudget` (football-data.org: 10 per 60 s across *all* visitors). When exhausted, serve the stale copy if there is one, otherwise `429` with `Retry-After` = seconds until the window frees up.
 - Timeout `rules.timeoutSeconds` (10 s); bodies above `rules.maxBodyBytes` (10 MB) are rejected (`502`).
 
 ## Cache
@@ -56,13 +54,12 @@ Both are tested by the same suite: `proxy/tests/proxy.test.mjs` (`PROXY_URL=… 
 - `x-proxy-fetched-at`: when the body was fetched from the provider, in Unix milliseconds (whole seconds are fine), on every `200` with upstream data. The app shows this as the age of the data, so a cached copy never looks fresh.
 - Bodies are compressed (`br`/`gzip`) when the client accepts it (`Vary: Accept-Encoding`); upstream JSON shrinks 10–25×.
 - CORS: `Access-Control-Allow-Origin` echoes an allowed `Origin` (never `*`), `Vary: Origin`, `Access-Control-Expose-Headers` lists `rules.exposedHeaders`.
-- Errors are `{"error": "<short message>"}` — never upstream bodies, stack traces, keys or file paths. Upstream `4xx` statuses (e.g. `404`) pass through so the app can show "not found".
+- Errors are `{"error": "<short message>"}` — never upstream bodies, stack traces or file paths. Upstream `4xx` statuses (e.g. `404`) pass through so the app can show "not found".
 
 ## Configuration
 
 | Setting | Node (env) | PHP (env or config file) |
 |---|---|---|
-| football-data.org key | `FOOTBALL_DATA_API_KEY` | `FOOTBALL_DATA_API_KEY` |
 | Allowed origins (comma-separated) | `ALLOWED_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`) | `ALLOWED_ORIGINS` (default: none — same-origin only) |
 | Cache / rate-limit directory | in memory | `FG_PROXY_DATA_DIR` (default `api/cache`, denied by `.htaccess`) |
 | Port | `PROXY_PORT` (8787) | — |

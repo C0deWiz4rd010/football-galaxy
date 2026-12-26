@@ -178,7 +178,7 @@ export function WorldCupTournamentStatus({
       </div>
       <div className="mt-3 flex items-center justify-center gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
         <Sparkles className="size-3.5 text-warning-fg" aria-hidden />
-        {t('wcDataSource', { provider: 'football-data.org' })}
+        {t('wcDataSource', { provider: 'ESPN' })}
       </div>
     </section>
   )
@@ -264,15 +264,15 @@ export function WorldCupFeatureMatch({ fixture }: { fixture?: WorldCupFixture })
       </div>
       <p className="relative mt-1 truncate text-sm font-medium text-muted-foreground">{wc.round(fixture)}</p>
 
-      <div className="relative mt-4 grid flex-1 items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
-        <FeaturedTeam team={fixture.homeTeam} align="left" />
-        <div className="rounded-lg border border-border/60 bg-background/40 px-5 py-3 text-center">
+      <div className="relative mt-4 grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+        <FeaturedTeam team={fixture.homeTeam} />
+        <div className="rounded-lg border border-border/60 bg-background/40 px-4 py-3 text-center">
           <p className="font-mono text-4xl font-bold tabular-nums">
             {fixture.homeScore ?? '–'}:{fixture.awayScore ?? '–'}
           </p>
           {wc.decision(fixture) ? <p className="mt-1 text-xs font-medium text-muted-foreground">{wc.decision(fixture)}</p> : null}
         </div>
-        <FeaturedTeam team={fixture.awayTeam} align="right" />
+        <FeaturedTeam team={fixture.awayTeam} />
       </div>
 
       <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 text-sm">
@@ -289,13 +289,13 @@ export function WorldCupFeatureMatch({ fixture }: { fixture?: WorldCupFixture })
   )
 }
 
-function FeaturedTeam({ align, team }: { align: 'left' | 'right'; team: WorldCupTeam }) {
+function FeaturedTeam({ team }: { team: WorldCupTeam }) {
   const wc = useWorldCupLabels()
   return (
-    <div className={cn('flex items-center gap-3', align === 'right' && 'justify-end text-right md:flex-row-reverse')}>
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <TeamFlag team={team} className="h-10 w-14" />
-      <div className="min-w-0">
-        <p className="truncate text-lg font-semibold">{wc.team(team)}</p>
+      <div className="w-full min-w-0">
+        <p className="hyphens-auto break-words text-base font-semibold leading-tight">{wc.team(team)}</p>
         {team.group ? <p className="text-xs text-muted-foreground">{wc.group(team.group)}</p> : null}
       </div>
     </div>

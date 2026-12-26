@@ -38,7 +38,7 @@ describe('live-data proxy contract', () => {
   })
 
   it('caches the live day for seconds and whole months for minutes', () => {
-    const ttl = (path) => rules.ttl.find((rule) => rule.host === 'site.api.espn.com' && new RegExp(rule.path).test(path))?.seconds
+    const ttl = (path) => rules.ttl.find((rule) => rule.host === 'site.web.api.espn.com' && new RegExp(rule.path).test(path))?.seconds
     const base = '/apis/site/v2/sports/soccer/eng.1/scoreboard'
     assert.equal(ttl(`${base}?dates=20261226`), 10)
     assert.equal(ttl(`${base}?dates=202612&limit=500`), 600)
@@ -51,8 +51,8 @@ describe('live-data proxy contract', () => {
     const web = '/apis/v2/sports/soccer/ger.1/standings'
     assert.equal(ttl('site.web.api.espn.com', web), 60)
     assert.equal(ttl('site.web.api.espn.com', web + '?season=2025'), 86400)
-    assert.equal(ttl('site.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?season=2025'), 86400)
-    assert.equal(ttl('site.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?fixture=true'), 600)
+    assert.equal(ttl('site.web.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?season=2025'), 86400)
+    assert.equal(ttl('site.web.api.espn.com', '/apis/site/v2/sports/soccer/ger.1/teams/132/schedule?fixture=true'), 600)
     assert.equal(ttl('site.web.api.espn.com', '/apis/common/v3/sports/soccer/ger.1/athletes/1/gamelog'), 600)
     assert.equal(ttl('site.web.api.espn.com', '/apis/common/v3/sports/soccer/ger.1/athletes/1'), 21600)
     assert.equal(ttl('sports.core.api.espn.com', '/v2/sports/soccer/leagues/ger.1/events/1/competitions/1/competitors/132/roster/9'), 600)
@@ -61,16 +61,16 @@ describe('live-data proxy contract', () => {
   it('validates the target', async () => {
     assert.equal((await call('?target=')).status, 400)
     assert.equal((await call(target('not a url'))).status, 400)
-    assert.equal((await call(target('http://site.api.espn.com/x'))).status, 403)
+    assert.equal((await call(target('http://site.web.api.espn.com/x'))).status, 403)
     assert.equal((await call(target('https://example.com/x'))).status, 403)
-    assert.equal((await call(target('https://site.api.espn.com:8443/x'))).status, 403)
-    assert.equal((await call(target('https://user:pw@site.api.espn.com/x'))).status, 403)
+    assert.equal((await call(target('https://site.web.api.espn.com:8443/x'))).status, 403)
+    assert.equal((await call(target('https://user:pw@site.web.api.espn.com/x'))).status, 403)
     // Allowed host, but outside the paths the app uses.
-    assert.equal((await call(target('https://site.api.espn.com/apis/other/endpoint'))).status, 403)
+    assert.equal((await call(target('https://site.web.api.espn.com/apis/other/endpoint'))).status, 403)
     // Dot segments must not lead out of the allowed prefix.
-    assert.equal((await call(target('https://api.football-data.org/v4/../v2/competitions'))).status, 403)
-    assert.equal((await call(target('https://api.football-data.org/v4/%2e%2e/v2/competitions'))).status, 403)
-    assert.equal((await call(target('https://api.football-data.org/v4/..%2fv2/competitions'))).status, 403)
+    assert.equal((await call(target('https://sports.core.api.espn.com/v2/sports/soccer/leagues/../../tennis'))).status, 403)
+    assert.equal((await call(target('https://sports.core.api.espn.com/v2/sports/soccer/leagues/%2e%2e/%2e%2e/tennis'))).status, 403)
+    assert.equal((await call(target('https://sports.core.api.espn.com/v2/sports/soccer/leagues/..%2f..%2ftennis'))).status, 403)
   })
 
   it('returns errors as short JSON without upstream details', async () => {
@@ -80,7 +80,7 @@ describe('live-data proxy contract', () => {
   })
 
   it('caches upstream responses', { skip: process.env.PROXY_TEST_NETWORK !== '1' }, async () => {
-    const url = target('https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams')
+    const url = target('https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard')
     const first = await call(url)
     assert.equal(first.status, 200)
     assert.ok(['miss', 'hit'].includes(first.headers.get('x-proxy-cache') ?? ''))

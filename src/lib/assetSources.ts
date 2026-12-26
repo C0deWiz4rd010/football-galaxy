@@ -1,10 +1,10 @@
 /**
- * Build ordered fallback image source chains for crests and player photos.
+ * Build ordered fallback image source chains for crests.
  * These chains are fed to `AssetImage`'s `fallbackSrc` array prop so a broken
  * primary URL transparently retries known alternates before showing the SVG.
  */
 
-import type { Player, Team } from '@/services/types'
+import type { Team } from '@/services/types'
 
 function dedupe(values: Array<string | undefined>): string[] {
   const out: string[] = []
@@ -25,12 +25,4 @@ function dedupe(values: Array<string | undefined>): string[] {
  */
 export function getCrestSources(team: Pick<Team, 'crest' | 'crestSources'>): string[] {
   return dedupe([...(team.crestSources ?? []), team.crest])
-}
-
-/**
- * Same idea for player photos. The primary `photo` is the last entry so that
- * we exhaust real-photo candidates before falling back to the SVG avatar.
- */
-export function getPlayerPhotoSources(player: Pick<Player, 'photo' | 'photoSources'>): string[] {
-  return dedupe([...(player.photoSources ?? []), player.photo])
 }

@@ -1,4 +1,4 @@
-/** Dev proxy (`npm run proxy:dev`); vite.config.ts uses the same value for the data preload. */
+/** Dev proxy, used by `npm run dev:all` (Vite's mode "proxy"); vite.config.ts uses the same value for the data preload. */
 export const DEV_PROXY_URL = 'http://localhost:8787/api/live'
 
 /** Trailing slashes trimmed, so `${base}?target=` matches what index.html preloads. */

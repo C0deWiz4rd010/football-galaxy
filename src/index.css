@@ -419,7 +419,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 
   .interactive-card:hover {
@@ -457,4 +457,27 @@
   a[href]::after {
     content: none;
   }
+}
+
+/* How far the galaxy map lightens the league colours. */
+:root {
+  --region-lift: 0%;
+}
+.dark {
+  --region-lift: 45%;
+}
+
+/* A light edge for crests with dark parts, such as Newcastle's. */
+.dark img[src*='/teamlogos/soccer/'] {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.75));
+}
+
+/* Tottenham and Juventus: one dark colour throughout, so white like the clubs' own version for dark surfaces. */
+.dark img:is([src*='/teamlogos/soccer/500/367.png'], [src*='/teamlogos/soccer/500/111.png']) {
+  filter: brightness(0) invert(1);
+}
+
+/* On a white tile, as in the club header, every crest shows as it is. */
+.dark img.crest-tile[src] {
+  filter: none;
 }

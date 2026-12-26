@@ -27,7 +27,7 @@ export function DetailSkeleton({ kind, backTo }: { kind: 'team' | 'player'; back
         ) : null}
       </section>
       <Skeleton className={isTeam ? 'h-[3.25rem] rounded-md sm:w-96' : 'h-5 w-56'} />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
         <Skeleton className="h-64 rounded-xl" />
         <Skeleton className="h-64 rounded-xl" />
       </div>

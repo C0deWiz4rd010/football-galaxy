@@ -29,7 +29,7 @@ function preloadMainFont(): Plugin {
 
 /**
  * Starts the first data requests from index.html, while the JavaScript is still
- * downloading: a league's four core calls below `/<league>`, the five
+ * downloading: a league's core calls below `/<league>`, the five
  * scoreboards of the shown day on the start page. An inline script adds
  * `<link rel="preload" as="fetch">` for exactly the URLs the fetch client will
  * request, so the app reuses those responses.
@@ -41,21 +41,20 @@ function preloadPageData(): Plugin {
     configResolved(config) {
       const proxy = normalizeProxyBase(
         config.env.VITE_LIVE_DATA_PROXY_URL ||
-          (config.command === 'serve' && config.env.VITE_DISABLE_DEV_LIVE_PROXY !== 'true' ? DEV_PROXY_URL : ''),
+          (config.mode === 'proxy' ? DEV_PROXY_URL : ''),
       )
-      if (!proxy) return
       const slugs = Object.entries(espnSlugByLeague)
       const leagueUrls = Object.fromEntries(slugs.map(([leagueId, slug]) => [leagueId, Object.values(leagueCoreUrls(slug))]))
       const dayUrls = Object.values(espnSlugByCompetition).map((slug) => dayScoreboardUrl(slug, '%day'))
       script = `(function(){
-var base=${JSON.stringify(config.base)},proxy=${JSON.stringify(proxy)},leagues=${JSON.stringify(leagueUrls)},days=${JSON.stringify(dayUrls)};
+var base=${JSON.stringify(config.base)},proxy=${JSON.stringify(proxy ?? '')},leagues=${JSON.stringify(leagueUrls)},days=${JSON.stringify(dayUrls)};
 var espnDays=${espnDays.toString()};
 var requestedDay=${requestedDay.toString()};
 if(location.pathname.indexOf(base)!==0)return;
 var page=location.pathname.slice(base.length).split('/')[0],urls=leagues[page];
 // "/live" redirects to today.
 if(page===''||page==='live'){urls=[];espnDays(requestedDay(page?'':location.search,Date.now())).forEach(function(day){days.forEach(function(url){urls.push(url.replace('%day',day))})})}
-if(urls)urls.forEach(function(url){var link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';link.href=proxy+'?target='+encodeURIComponent(url);document.head.appendChild(link)})
+if(urls)urls.forEach(function(url){var link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';link.href=proxy?proxy+'?target='+encodeURIComponent(url):url;document.head.appendChild(link)})
 })()`
     },
     transformIndexHtml() {

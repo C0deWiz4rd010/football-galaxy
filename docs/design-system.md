@@ -100,10 +100,19 @@ host-nation chips and the hero band gradient.
 
 One chart library: **Recharts**. Every chart takes its colours, axis ticks,
 tooltip and legend from `src/components/charts/chartTheme.ts` (CSS variables,
-so palette and mode switch without re-render). Series order: `primary`, then
+so palette and mode switch without re-render), plus `ChartTooltip` as the only
+tooltip: a dot carries the colour, names and values stay readable text. Lines
+are straight between two matches. Series order: `primary`, then
 `secondary` (info hue — never another green next to the green light-mode
 primary). Radars use the shared `ProfileRadar` (0–100 scale, dashed reference
 shape = league median or second player).
+
+### 3.6 Player photos and crests
+
+`PlayerPhoto` is the only way to show a player: photo, else an avatar in the
+club colour. Crests go through `TeamCrest`/`AssetImage`, which loads ESPN's
+small copy first. On coloured surfaces a crest sits on a white tile
+(`crest-tile`), because club colours and crest colours are often the same.
 
 ---
 
@@ -253,13 +262,13 @@ All fixed panels respect `env(safe-area-inset-*)`.
 
 The World Cup area is a **standalone command centre** at `/world-cup-2026`,
 intentionally separate from club leagues (national-team data only — its links
-never cross into club pages). Data comes from football-data.org (competition
-`WC`) via the proxy — there is no snapshot fallback. The tournament ended on
+never cross into club pages). Data comes from ESPN's keyless
+`fifa.world` feeds — there is no snapshot fallback. The tournament ended on
 2026-07-19, so the area runs in **archive mode**: data is loaded once, stays
-fresh for 24 h and is not polled. Free tier provides groups A–L, the 104
-fixtures (HT/FT scores, extra time and penalties, referees), 48 teams (official
-crests) and 26-player squads; it has **no** lineups/events/match-stats/photos/
-venues, so those areas show honest empty-state copy.
+fresh for 24 h and is not polled. It provides groups A–L, the 104
+fixtures (venue, HT/FT scores, extra time, penalties), 48 teams (flags), 26-player
+squads, and per match the referee, timeline, line-ups and statistics, shown with
+the match centre's components. Coaches are left out: the feed's are outdated.
 
 ### 9.1 Information priority (why the layout is ordered this way)
 
@@ -302,7 +311,7 @@ always visible (auto-scrolls into view).
      nothing is scheduled (finished tournament) it switches to the latest
      results ("Archiv · Letzte Ergebnisse").
    - **Tournament status** — stat tiles (teams · matches · host cities · live
-     now) with the phase label and the data source (football-data.org).
+     now) with the phase label and the data source (ESPN).
 3. **Groups preview** — condensed A–L leaders, full width, links to Groups.
 4. **Secondary rail** (1-col mobile → `2-col` md → `xl` 3-track): **Bracket
    preview** · **Host cities** (grouped by country) · **Team spotlight** (group
@@ -343,12 +352,12 @@ code, group) in a grid (`2-col` sm → `3/4-col`). National-team links only.
 
 Score breakdown (half time · regular time · extra time · penalties) and the
 decision line (e.g. "wins 4:3 on penalties"), meta grid (kick-off · venue ·
-referee · round · group). Timeline, statistics and lineups only render when the
-data exists; otherwise one honest note explains that the free tier has none.
+referee · round · group). Timeline, statistics and lineups use the club match centre's
+components (no player links); without data one honest note says so.
 
 ### 9.10 Team profile `/team/:id`
 
-Crest, group, coach, squad grouped by position with ages. Photo gaps show a
+Crest, group, squad grouped by position with ages. Photo gaps show a
 generated avatar / empty-state.
 
 ### 9.11 Behaviour

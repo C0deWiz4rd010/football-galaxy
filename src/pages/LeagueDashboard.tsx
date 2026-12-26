@@ -29,6 +29,7 @@ import { Segmented } from '@/components/shared/Segmented'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useDataSource } from '@/contexts/DataSourceContext'
 import { refreshLeague, useLeagueTable } from '@/hooks/queries/football'
@@ -37,9 +38,8 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { useNow } from '@/hooks/useNow'
 import { useSwipe } from '@/hooks/useSwipe'
 import { useUrlParam, useUrlState } from '@/hooks/useUrlState'
-import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { getLeague, isLeagueId, leagueCountryKey, leagues } from '@/lib/leagues'
-import { createLeagueLogo, createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
+import { createLeagueLogo } from '@/lib/visualAssets'
 import { featuredMatch } from '@/lib/featuredMatch'
 import { currentMatchweekIndex, groupMatchweeks } from '@/lib/matchweeks'
 import type { LeagueId } from '@/services/types'
@@ -190,7 +190,7 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
             <LeagueTable
               standings={standings}
               live={shownLive}
@@ -204,7 +204,7 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
               <TopAssistsCard items={topAssists} compact unavailable={leadersUnavailable} />
             </aside>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Link to="/teams" className="interactive-card surface-soft rounded-md px-3 py-2.5 hover:border-border/70 hover:bg-background/60">
           <span className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('explore')}</span>
           <div className="mt-1 flex items-center justify-between gap-2">
@@ -272,16 +272,7 @@ function LeagueContent({ leagueId }: { leagueId: LeagueId }) {
                 </p>
               </div>
               {spotlightPlayer ? (
-                <AssetImage
-                  src={spotlightPlayer.photo}
-                  fallbackSrc={[
-                    ...getPlayerPhotoSources(spotlightPlayer),
-                    createPlayerAvatar(initialsFromName(spotlightPlayer.name), league.color),
-                  ]}
-                  alt=""
-                  className="h-20 w-20 rounded-lg object-cover ring-1 ring-border"
-                  loading="lazy"
-                />
+                <PlayerPhoto player={spotlightPlayer} color={league.color} size={80} className="rounded-lg ring-1 ring-border" />
               ) : (
                 <Star className="h-5 w-5 text-amber-400" />
               )}

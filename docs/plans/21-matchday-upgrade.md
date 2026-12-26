@@ -1,6 +1,6 @@
 # 21 – Matchday-Upgrade: richtige Daten, live, interaktiv
 
-Status: aktiv, Phasen 1 bis 7 abgeschlossen, Phase 8 bis auf Hosting und Live-Prüfungen fertig · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
+Status: aktiv, Phasen 1 bis 7 und 9 abgeschlossen, Phase 8 bis auf Hosting und einzelne Prüfungen fertig · Erstellt: 2026-12-22 · Nachfolger von Plan 20.
 
 ## Context
 
@@ -198,7 +198,7 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 - Abfragen: `src/hooks/queries/{football,liveScores}.ts`, `src/app/queryClient.ts`
 - Seiten: `src/pages/{LeagueDashboard,LiveScoresPage,TeamDetail,PlayerDetail}.tsx`, neu `TodayPage.tsx` und `MatchDetail.tsx`
 - Navigation: `src/app/{router.tsx,navigation.ts,routeMeta.ts,routeModules.ts}`, `MobileTabBar.tsx`, `vite.config.ts`
-- Proxy: `proxy/{rules.json,SPEC.md,football-data-proxy.mjs}`, `deploy/hostinger/api/live.php`
+- Proxy: `proxy/{rules.json,SPEC.md,live-proxy.mjs}`, `deploy/hostinger/api/live.php`
 
 **Wiederverwenden:** `cascade`, `formFromMatches`, `withRecentForm`, `createPromiseCache`, `AssetImage`, `EmptyState`/`ErrorState`, `DataSourceBadge`, `chartTheme.ts`, `useNow`, `usePrefetchOnIntent`.
 
@@ -308,8 +308,8 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 **Geprüft:** Lint, Typprüfung, 279 Tests, Proxy-Vertragstest, Build (Startlast rund 148 KB gzip). Browser: alle Ansichten bei 375, 768 und 1440 px in Stichproben, hell und dunkel, DE und EN, ohne seitliches Scrollen.
 
 **Offen:**
-- `verify:data` lief nicht durch: football-data.org antwortet ohne API-Schlüssel mit 403 und 429, und in dieser Kopie des Projekts gibt es keinen Schlüssel. Vor dem Release nachholen.
-- Hin- und Rückrunde sowie Spieltagsnummern brauchen denselben Schlüssel. Ohne ihn blendet die App diese Umschalter aus; im Browser sind sie deshalb nicht geprüft, nur in Tests.
+- *(erledigt in Phase 9)* `verify:data` lief nicht durch: football-data.org antwortet ohne API-Schlüssel mit 403 und 429, und in dieser Kopie des Projekts gibt es keinen Schlüssel. Vor dem Release nachholen.
+- *(erledigt in Phase 9)* Hin- und Rückrunde sowie Spieltagsnummern brauchen denselben Schlüssel. Ohne ihn blendet die App diese Umschalter aus; im Browser sind sie deshalb nicht geprüft, nur in Tests.
 
 ### Phase 6 – Europapokal (24.12.2026): abgeschlossen
 
@@ -352,6 +352,28 @@ Plan 20 hat Datenkorrektheit, Proxys und Performance abgeschlossen. Die Tabellen
 **Geprüft (Phasen 7 und 8):** Lint, Typprüfung, 320 Tests, Proxy-Vertragstest (Node), Build. Browser mit echten Daten bei 375, 768 und 1440 px, hell und dunkel, Stichproben EN und kompakt.
 
 **Offen:**
-- `verify:data` braucht den football-data.org-Schlüssel (siehe Phase 5).
-- Echte laufende Spiele ab 26.12.2026, echte Pokalspiele ab 19.01.2027.
+- Echte Pokalspiele ab 19.01.2027.
 - Echtes Handy, Screenreader, Hostinger-Upload mit PHP-Proxy und Lighthouse mobil.
+
+### Phase 9 – Freie Quellen ohne Schlüssel (26.12.2026): abgeschlossen
+
+Vorgabe: Die Seite soll mit freien Quellen und ohne API-Schlüssel laufen.
+
+**Befund:** Ohne Proxy lud die App gar nichts, auch die Version auf GitHub Pages war leer. `site.api.espn.com` erlaubt keine Abrufe aus dem Browser einer anderen Seite. `site.web.api.espn.com` liefert dieselben Daten und erlaubt sie, nur die Klubliste `/teams` nicht.
+
+- **ESPN direkt:** Die App fragt die Quellen selbst. Klubs kommen aus der Tabelle. Der Proxy ist nur noch ein optionaler Zwischenspeicher (`npm run dev:all`, Hostinger).
+- **WM 2026 von ESPN** (`services/worldCup/espnProvider.ts`) statt football-data.org. Neu auf der Spielseite: Verlauf, Aufstellungen, Statistik, Stadion. Der Turnierbaum stellt die Spiele nebeneinander, deren Sieger sich treffen.
+- **Spieltage und Klubfarben** liegen in `src/data/`, erzeugt mit `npm run update:season` aus OpenLigaDB, TheSportsDB und ESPN. Einmal je Saison ausführen; bis dahin heißen die Runden nach ihrem Datum.
+- **football-data.org ist entfernt**, samt Schlüssel, Kontingent im Proxy und Kaskade. Für die Bundesliga-Tabelle springt weiter OpenLigaDB ein.
+- **Trainer entfallen:** ESPN nennt Trainer, die seit Jahren weg sind, und keine freie Quelle ist aktuell. Das Stadion kommt aus den Heimspielen.
+- `verify:data` vergleicht jetzt mit OpenLigaDB (Bundesliga, alle Ergebnisse) und TheSportsDB (Spitze der anderen Ligen).
+
+**Bilder und Diagramme (Nutzerwunsch vom 26.12.2026):**
+- **Spielerfotos** stehen in `src/data/playerPhotos/` (`npm run update:photos`), zugeordnet über die ESPN-Nummer oder Geburtstag plus Name. Rund zwei Drittel aller Spieler mit Einsätzen haben eins, vorher waren es 4 %. Für die übrigen gibt es kein freies Foto, das sich sicher zuordnen lässt. Alle Stellen nutzen `PlayerPhoto`; ohne Foto steht dort ein Bild mit Initialen in der Klubfarbe.
+- **Wappen:** kleine Fassung statt 500 px (bis zu 80 % leichter). Tottenham und Juventus sind im dunklen Modus weiß, im Klubkopf steht das Wappen auf heller Fläche.
+- **Diagramme:** ein gemeinsames Hinweisfenster mit Farbpunkt, lesbare Legenden, keine abgeschnittenen Achsenwerte und Radar-Beschriftungen, gerade statt geglätteter Linien.
+- **Mitbehoben:** Überlauf der Spielerseite am Handy, abgeschnittene Namen in den Bestenlisten, schmale Torschützen auf der Heute-Seite, unsichtbare Farbpunkte weißer Klubs, dunkle Ligafarben auf der Galaxy-Karte.
+
+**Live-Fund:** Zwischen Bekanntgabe der Aufstellung und Anpfiff schickt ESPN Einwechslungen als Objekt. Damit fielen vor jedem Spiel alle Details aus. Behoben; ein unlesbarer Teil der Antwort reißt außerdem nicht mehr die ganze Spielseite mit.
+
+**Geprüft:** Lint, Typprüfung, 327 Tests, Proxy-Vertragstest mit Netz, Build für GitHub Pages ohne Proxy. `verify:data`: keine Abweichung in allen fünf Ligen. 1782 Bilder auf 58 Seiten ohne Ausfall. Echtes Livespiel Hull–Liverpool (26.12.2026) ohne Proxy: Anpfiff, Minute, Aufstellungen, Statistik und Wirkung auf die Tabelle.

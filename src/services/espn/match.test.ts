@@ -37,6 +37,24 @@ describe('mapSummary', () => {
     expect(stats!.passes!.home).toBeGreaterThan(stats!.accuratePasses!.home)
   })
 
+  it('shows the line-ups in the hour before kick-off, when ESPN sends substitutions as objects', () => {
+    const early = structuredClone(finished) as unknown as { rosters: Array<{ roster: Array<Record<string, unknown>> }> }
+    for (const { roster } of early.rosters) for (const player of roster) Object.assign(player, { subbedIn: { didSub: false }, subbedOut: { didSub: false } })
+    const { home, away } = mapSummary(early, 'premier-league', finishedId).lineups
+    expect([home?.starters.length, away?.starters.length]).toEqual([11, 11])
+    expect([...home!.starters, ...away!.bench].some((player) => player.subbedIn || player.subbedOut)).toBe(false)
+  })
+
+  it('keeps the match when one part of the answer is unreadable', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const details = mapSummary({ ...finished, rosters: 'soon', gameInfo: { attendance: 'full' } }, 'premier-league', finishedId)
+    expect(details.match.status).toBe('FINISHED')
+    expect(details.timeline.length).toBeGreaterThan(0)
+    expect(details).toMatchObject({ lineups: { home: undefined, away: undefined }, city: undefined })
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+  })
+
   it('shows no season totals, line-ups or score as match data before kick-off', () => {
     const details = mapSummary(scheduled, 'premier-league', scheduledId)
     expect(details.match).toMatchObject({ status: 'SCHEDULED', homeScore: undefined, venue: 'Villa Park' })

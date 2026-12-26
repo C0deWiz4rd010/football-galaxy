@@ -128,20 +128,6 @@ describe('fetchLiveJson', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
-  it('allows ten football-data.org calls per minute and queues the eleventh', async () => {
-    vi.useFakeTimers()
-    const fetchImpl = vi.fn(async () => jsonResponse({ ok: true }))
-    const calls = Array.from({ length: 11 }, (_, index) =>
-      fetchLiveJson(`https://api.football-data.org/v4/x/${index}`, { fetchImpl }),
-    )
-
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(fetchImpl).toHaveBeenCalledTimes(10)
-
-    await vi.advanceTimersByTimeAsync(60_000)
-    await Promise.all(calls)
-    expect(fetchImpl).toHaveBeenCalledTimes(11)
-  })
   it('remembers when the proxy answered with its stored copy', async () => {
     const stale = { ...jsonResponse({ ok: true }), headers: new Headers({ 'x-proxy-cache': 'stale' }) } as Response
     await fetchLiveJson('https://example.com/table', { fetchImpl: vi.fn(async () => stale) })
@@ -149,14 +135,5 @@ describe('fetchLiveJson', () => {
 
     await fetchLiveJson('https://example.com/table', { fetchImpl: vi.fn(async () => jsonResponse({ ok: true })) })
     expect(wasServedStale('https://example.com/table')).toBe(false)
-  })
-  it('does not count proxy cache hits against the football-data.org window', async () => {
-    vi.useFakeTimers()
-    const cached = () => ({ ...jsonResponse({ ok: true }), headers: new Headers({ 'x-proxy-cache': 'hit' }) }) as Response
-    const fetchImpl = vi.fn(async () => cached())
-    for (let index = 0; index < 15; index += 1) {
-      await fetchLiveJson(`https://api.football-data.org/v4/cached/${index}`, { fetchImpl })
-    }
-    expect(fetchImpl).toHaveBeenCalledTimes(15)
   })
 })

@@ -35,3 +35,10 @@ export function splitMatches(matches: Match[]): SplitMatches {
     calledOff: sorted.filter((match) => match.status === 'POSTPONED'),
   }
 }
+
+/** Where a club plays at home: the ground of most of its home matches (one may have been moved). */
+export function homeVenueOf(matches: Match[], teamId: string): string | undefined {
+  const counts = new Map<string, number>()
+  for (const { homeTeam, venue } of matches) if (homeTeam.id === teamId && venue) counts.set(venue, (counts.get(venue) ?? 0) + 1)
+  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0]
+}

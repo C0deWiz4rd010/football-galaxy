@@ -1,5 +1,5 @@
 /** Maps ESPN roster athletes and stat leaders to the app's player types. */
-import { createFlag, createPlayerAvatar } from '@/lib/visualAssets'
+import { createFlag } from '@/lib/visualAssets'
 import type { Player, PlayerRef, Team } from '@/services/types'
 
 import type { EspnLeader } from './schemas'
@@ -23,9 +23,6 @@ function child(record: ApiRecord | undefined, key: string): ApiRecord | undefine
 
 export const espnPlayerId = (athleteId: string) => `espn-${athleteId}`
 export const espnAthleteId = (playerId: string) => playerId.replace(/^espn-/, '')
-
-/** ESPN's CDN serves headshots by athlete id; AssetImage falls back on 404. */
-export const espnHeadshot = (athleteId: string) => `https://a.espncdn.com/i/headshots/soccer/players/full/${athleteId}.png`
 
 export function initials(name: string): string {
   const parts = name.split(/\s+/).filter(Boolean)
@@ -92,10 +89,8 @@ export function mapRosterAthlete(record: ApiRecord, team: Team): Player | null {
 
   const flag = child(record, 'flag')
   const nationality = text(record, 'citizenship') ?? text(flag, 'alt') ?? ''
-  const headshot = text(child(record, 'headshot'), 'href')
   const height = toNumber(record.height)
   const weight = toNumber(record.weight)
-  const photoSources = [headshot, espnHeadshot(athleteId)].filter((item): item is string => Boolean(item))
 
   return {
     id: espnPlayerId(athleteId),
@@ -109,8 +104,7 @@ export function mapRosterAthlete(record: ApiRecord, team: Team): Player | null {
     age: toNumber(record.age) || undefined,
     heightCm: height > 0 ? Math.round(height * 2.54) : undefined,
     weightKg: weight > 0 ? Math.round(weight * 0.453592) : undefined,
-    photo: photoSources[0] ?? createPlayerAvatar(initials(name), team.primaryColor ?? '#18181b'),
-    photoSources,
+    photo: text(child(record, 'headshot'), 'href'),
     stats,
   }
 }
@@ -126,8 +120,6 @@ export function mapLeader(leader: EspnLeader, team: Team): PlayerRef | null {
     leagueId: team.leagueId,
     name: athlete.displayName,
     number: Number(athlete.jersey) || undefined,
-    photo: espnHeadshot(athlete.id),
-    photoSources: [espnHeadshot(athlete.id)],
     appearances: statistic('appearances'),
     goals: statistic('totalGoals'),
     assists: statistic('goalAssists'),

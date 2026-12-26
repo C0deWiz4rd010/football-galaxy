@@ -4,6 +4,9 @@ import { CalendarDays, Goal, Shield, Trophy, Users } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
+import { MatchLineups } from '@/components/match/MatchLineups'
+import { MatchStatistics } from '@/components/match/MatchStatistics'
+import { MatchTimeline } from '@/components/match/MatchTimeline'
 import { NotFoundState } from '@/components/shared/StatusStates'
 import { useLocale } from '@/contexts/LocaleContext'
 import {
@@ -51,13 +54,13 @@ import {
 } from '@/features/world-cup/utils'
 import { useWorldCupLabels } from '@/features/world-cup/labels'
 import { WorldCupBracketBoard } from '@/features/world-cup/BracketBoard'
-import { MatchStatsChart } from '@/features/world-cup/charts'
 import { formatDateTime } from '@/lib/utils'
 import { useEntityTitle } from '@/app/documentMeta'
+import type { Club } from '@/services/types'
 import type {
   WorldCupFilterState,
   WorldCupFixture,
-  WorldCupLineup,
+  WorldCupTeam,
 } from '@/services/worldCup/types'
 
 export function WorldCupOverviewPage() {
@@ -95,7 +98,7 @@ export function WorldCupOverviewPage() {
       />
       <WorldCupSectionNav />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.15fr_0.95fr_0.9fr]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[1.15fr_0.95fr_0.9fr]">
         <WorldCupFeatureMatch fixture={featuredMatch} />
         <WorldCupUpcomingCard fixtures={scheduleList} mode={scheduleMode} />
         <WorldCupTournamentStatus
@@ -113,7 +116,7 @@ export function WorldCupOverviewPage() {
 
       <WorldCupGroupsPreview grouped={grouped} />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.25fr_0.9fr_0.85fr]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[1.25fr_0.9fr_0.85fr]">
         <WorldCupBracketPreview rounds={data.bracket} />
         <WorldCupHostCityPanel cities={data.tournament.hostCities} />
         <WorldCupTeamSpotlight standing={spotlightStanding} team={data.teams[0]} />
@@ -128,7 +131,7 @@ export function WorldCupOverviewPage() {
           <Badge variant="outline">{data.teams.length}</Badge>
         </div>
         {data.teams.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {data.teams.slice(0, 8).map((team) => (
               <WorldCupTeamCard key={team.id} team={team} />
             ))}
@@ -168,7 +171,7 @@ export function WorldCupMatchesPage() {
       <p className="text-sm text-muted-foreground">
         {t('wcShowingMatches', { shown: filtered.length, total: data?.length ?? 0 })}
       </p>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {filtered.map((fixture) => (
           <WorldCupMatchCard key={fixture.id} fixture={fixture} />
         ))}
@@ -216,7 +219,7 @@ export function WorldCupGroupsPage() {
         </div>
       </section>
       {groupEntries.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {groupEntries.map(([group, rows]) => (
             <WorldCupGroupTable key={group} group={group} rows={rows} />
           ))}
@@ -289,7 +292,7 @@ export function WorldCupTeamsPage() {
       <p className="text-sm text-muted-foreground">
         {t('wcShowingTeams', { shown: filteredTeams.length, total: data?.length ?? 0 })}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {filteredTeams.map((team) => (
           <WorldCupTeamCard key={team.id} team={team} />
         ))}
@@ -315,7 +318,6 @@ export function WorldCupTeamsPage() {
 
 export function WorldCupMatchDetailPage() {
   const { matchId } = useParams()
-  const { t } = useLocale()
   const wc = useWorldCupLabels()
   const { data, error, isPending: isLoading, refetch } = useWorldCupFixture(matchId)
   useEntityTitle(data ? `${wc.team(data.homeTeam)} – ${wc.team(data.awayTeam)}` : undefined)
@@ -336,33 +338,21 @@ export function WorldCupMatchDetailPage() {
       />
       <WorldCupSectionNav />
       <section className="stat-card rounded-xl p-5">
-        <div className="grid gap-4 md:grid-cols-[1fr_auto_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 md:gap-4">
           <TeamScore team={data.homeTeam} align="left" />
           <div className="flex flex-col items-center justify-center">
             <Badge variant={data.status === 'LIVE' ? 'soft' : 'outline'}>
               {data.status === 'LIVE' ? `${data.elapsed ?? 0}'` : wc.status(data.status)}
             </Badge>
             <p className="mt-2 font-mono text-4xl font-bold">{data.homeScore ?? '–'}:{data.awayScore ?? '–'}</p>
-            <MatchDecision fixture={data} />
           </div>
           <TeamScore team={data.awayTeam} align="right" />
         </div>
+        <MatchDecision fixture={data} />
       </section>
       <MatchMetaGrid fixture={data} />
       <WorldCupScoreBreakdown fixture={data} />
-      {hasMatchDetails(data) ? (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Timeline fixture={data} />
-          <aside className="flex flex-col gap-4">
-            <StatisticsPanel fixture={data} />
-            <LineupsPanel lineups={data.lineups ?? []} />
-          </aside>
-        </div>
-      ) : (
-        <p className="rounded-md border border-dashed border-border/70 p-4 text-sm text-muted-foreground">
-          {t('wcNoMatchDetails')}
-        </p>
-      )}
+      <MatchDetailsSection fixture={data} />
     </WorldCupShell>
   )
 }
@@ -390,7 +380,7 @@ export function WorldCupTeamDetailPage() {
       />
       <WorldCupSectionNav />
       <WorldCupTeamProfile team={data.team} playersCount={data.squad.players.length} />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <WorldCupSquadByPosition players={data.squad.players.slice(0, 30)} />
         <aside className="flex flex-col gap-3">
           <WorldCupDataStatus quality={data.squad.quality} />
@@ -430,84 +420,26 @@ function MatchDecision({ fixture }: { fixture: WorldCupFixture }) {
     fixture.decidedBy === 'penalties'
       ? t('wcWonOnPenalties', { team, won: won ?? '–', lost: lost ?? '–' })
       : t('wcWonAfterExtraTime', { team })
-  return <p className="mt-1 text-center text-sm text-muted-foreground">{text}</p>
+  return <p className="mt-2 text-center text-sm text-muted-foreground">{text}</p>
 }
 
-function hasMatchDetails(fixture: WorldCupFixture) {
-  return fixture.events.length > 0 || (fixture.statistics?.length ?? 0) > 0 || (fixture.lineups?.length ?? 0) > 0
-}
-
-function Timeline({ fixture }: { fixture: WorldCupFixture }) {
+/** The match centre's views; national teams have no pages of their own there, so nothing links. */
+function MatchDetailsSection({ fixture }: { fixture: WorldCupFixture }) {
   const { t } = useLocale()
-  if (!fixture.events.length) return null
+  const wc = useWorldCupLabels()
+  const { details } = fixture
+  if (!details || (!details.timeline.length && !details.stats && !details.lineups.home && !details.lineups.away)) {
+    return <p className="rounded-md border border-dashed border-border/70 p-4 text-sm text-muted-foreground">{t('wcNoMatchDetails')}</p>
+  }
+  const club = (team: WorldCupTeam): Club => ({ id: team.id, name: wc.team(team), shortName: team.code, crest: team.flagUrl ?? '' })
+  const match = { status: fixture.status, homeTeam: club(fixture.homeTeam), awayTeam: club(fixture.awayTeam), homeScore: fixture.homeScore, awayScore: fixture.awayScore }
   return (
-    <section className="stat-card rounded-xl p-4">
-      <h2 className="text-base font-semibold">{t('wcTimeline')}</h2>
-      <div className="mt-3 flex flex-col gap-2">
-        {fixture.events.map((event) => (
-          <div key={event.id} className="surface-soft flex items-center gap-3 rounded-md p-2.5 text-sm">
-            <span className="font-mono text-xs text-muted-foreground">{event.minute}'</span>
-            <span className="font-medium">{event.detail}</span>
-            <span className="text-muted-foreground">{event.playerName ?? event.teamName ?? t('wcEvent')}</span>
-          </div>
-        ))}
+    <>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <MatchTimeline match={match} timeline={details.timeline} />
+        <MatchStatistics match={match} stats={details.stats} />
       </div>
-    </section>
-  )
-}
-
-function StatisticsPanel({ fixture }: { fixture: WorldCupFixture }) {
-  const { t } = useLocale()
-  const statistics = fixture.statistics ?? []
-  if (!statistics.length) return null
-  return (
-    <section className="stat-card rounded-xl p-4">
-      <h2 className="text-base font-semibold">{t('wcMatchStats')}</h2>
-      <div className="mt-3">
-        <MatchStatsChart
-          awayName={fixture.awayTeam.code || fixture.awayTeam.name}
-          awayTeamId={fixture.awayTeam.id}
-          homeName={fixture.homeTeam.code || fixture.homeTeam.name}
-          homeTeamId={fixture.homeTeam.id}
-          statistics={statistics}
-        />
-      </div>
-      <div className="mt-3 flex flex-col gap-2">
-        {statistics.slice(0, 12).map((stat) => (
-          <div
-            key={`${stat.teamId}-${stat.type}`}
-            className="surface-soft flex items-center justify-between gap-3 rounded-md p-2 text-sm"
-          >
-            <span className="truncate text-muted-foreground">{stat.teamName} · {stat.type}</span>
-            <span className="font-mono font-bold">{stat.value}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function LineupsPanel({ lineups }: { lineups: WorldCupLineup[] }) {
-  const { t } = useLocale()
-  if (!lineups.length) return null
-  return (
-    <section className="stat-card rounded-xl p-4">
-      <h2 className="text-base font-semibold">{t('wcLineups')}</h2>
-      <div className="mt-3 flex flex-col gap-3">
-        {lineups.map((lineup) => (
-          <div key={lineup.teamId} className="surface-soft rounded-md p-3">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">{lineup.teamName}</h3>
-              <Badge variant="outline">{lineup.formation ?? t('wcFormationPending')}</Badge>
-            </div>
-            <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
-              {lineup.starters.slice(0, 6).map((player) => (
-                <span key={player.id}>{[player.number ?? '–', player.name, player.position].filter(Boolean).join(' · ')}</span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
+      <MatchLineups match={match} details={details} />
+    </>
   )
 }

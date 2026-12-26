@@ -6,10 +6,10 @@ import { cn } from '@/lib/utils'
 
 /**
  * Unified data-freshness vocabulary shared by every area of the app (leagues,
- * players and the World Cup). Keeping one component means the live / official /
+ * players and the World Cup). Keeping one component means the live / archive /
  * snapshot / offline states always look and read the same wherever they appear.
  */
-export type DataFreshness = 'live' | 'official' | 'snapshot' | 'offline'
+export type DataFreshness = 'live' | 'archive' | 'snapshot' | 'offline'
 
 const FRESHNESS_STYLES: Record<
   DataFreshness,
@@ -22,12 +22,12 @@ const FRESHNESS_STYLES: Record<
     labelKey: 'freshnessLive',
     defaultLabel: 'Live',
   },
-  official: {
+  archive: {
     dot: 'bg-sky-300',
     pill: 'border-info/40 bg-info/10 text-info-fg',
     pulse: false,
-    labelKey: 'freshnessOfficial',
-    defaultLabel: 'Official',
+    labelKey: 'freshnessArchive',
+    defaultLabel: 'Archive',
   },
   snapshot: {
     dot: 'bg-amber-300',

@@ -15,11 +15,14 @@ type AssetImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & 
   priority?: boolean
 }
 
+/** ESPN keeps crests and flags at 500 px. Its image service makes a small copy, up to 80 % lighter; the original stays as the next source. */
+const smallCopy = (src: string) => src.replace(/^https:\/\/a\.espncdn\.com(\/i\/(?:teamlogos|leaguelogos)\/.+\.png)$/, 'https://a.espncdn.com/combiner/i?img=$1&w=200&h=200')
+
 function buildSourceChain(src: string | undefined, fallback: string | Array<string | undefined>) {
   const chain: string[] = []
   for (const value of [src, ...(Array.isArray(fallback) ? fallback : [fallback])]) {
     const normalized = normalizeImageSrc(value)
-    if (normalized && !chain.includes(normalized)) chain.push(normalized)
+    if (normalized && !chain.includes(normalized)) chain.push(...new Set([smallCopy(normalized), normalized]))
   }
   return chain
 }

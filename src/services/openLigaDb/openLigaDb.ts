@@ -2,9 +2,8 @@
  * OpenLigaDB provider (Bundesliga).
  *
  * OpenLigaDB is a free, key-less, community-run API with authoritative German
- * Bundesliga data. We use it as an additional live source in the cascade so
- * that when football-data.org is rate-limited (10 req/min) or TheSportsDB is
- * flaky, the Bundesliga table still resolves to real data instead of an error.
+ * Bundesliga data. When ESPN fails, the Bundesliga table still resolves to
+ * real data instead of an error.
  *
  * The host (`api.openligadb.de`) is on the proxy allowlist. Responses are
  * Zod-validated leniently so an upstream shape change degrades gracefully.

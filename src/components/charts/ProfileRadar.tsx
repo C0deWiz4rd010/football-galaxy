@@ -1,6 +1,7 @@
 import { Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts'
 
-import { axisTick, chartColors, legendStyle, tooltipProps, useChartMotion } from './chartTheme'
+import { ChartTooltip } from './ChartTooltip'
+import { axisTick, chartColors, legendProps, tooltipProps, useChartMotion } from './chartTheme'
 
 export interface RadarSeries {
   key: string
@@ -18,10 +19,12 @@ const toneStyle = {
 } as const
 
 /** Longer names take two lines, or narrow cards would cut them off. */
-function AxisName({ x = 0, y = 0, cy = 0, textAnchor, payload }: { x?: number; y?: number; cy?: number; textAnchor?: 'start' | 'middle' | 'end'; payload?: { value: string } }) {
+function AxisName({ x = 0, y = 0, cx = 0, cy = 0, textAnchor, payload }: { x?: number; y?: number; cx?: number; cy?: number; textAnchor?: 'start' | 'middle' | 'end'; payload?: { value: string } }) {
   const [first = '', ...rest] = (payload?.value ?? '').replace('/', '/ ').split(' ')
   // Recharts gives the outer grid point: keep a gap to it on every side.
-  const left = x + (textAnchor === 'start' ? 4 : textAnchor === 'end' ? -4 : 0)
+  // About 7 px a letter: a long word moves inwards instead of over the edge.
+  const width = Math.max(first.length, rest.join(' ').length) * 7
+  const left = textAnchor === 'start' ? Math.min(x + 4, 2 * cx - width) : textAnchor === 'end' ? Math.max(x - 4, width) : x
   const top = y + (textAnchor === 'middle' ? (y > cy ? 12 : -2) : 4)
   return (
     <text x={left} y={top} textAnchor={textAnchor} fontSize={axisTick.fontSize} fill={axisTick.fill}>
@@ -49,12 +52,12 @@ export function ProfileRadar({
   const chartMotion = useChartMotion()
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <RadarChart data={data} outerRadius="64%">
+      <RadarChart data={data} outerRadius="68%">
         <PolarGrid stroke={chartColors.grid} />
         <PolarAngleAxis dataKey="name" tick={AxisName} />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-        <Tooltip {...tooltipProps} formatter={(value) => `${String(value)}${valueSuffix}`} />
-        {series.length > 1 ? <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} /> : null}
+        <Tooltip {...tooltipProps} content={<ChartTooltip />} formatter={(value) => `${String(value)}${valueSuffix}`} />
+        {series.length > 1 ? <Legend {...legendProps} wrapperStyle={{ ...legendProps.wrapperStyle, paddingTop: 14 }} /> : null}
         {series.map((item) => (
           <Radar {...chartMotion} key={item.key} name={item.name} dataKey={item.key} strokeWidth={2} {...(item.color ? { stroke: item.color, fill: item.color, fillOpacity: 0.06 } : toneStyle[item.tone ?? 'primary'])} />
         ))}

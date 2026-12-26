@@ -46,7 +46,7 @@ export function ClubMatches({ id, team, matches, className }: { id: string; team
   const { last, next } = useMemo(() => clubMatches(matches, team.id), [matches, team.id])
   return (
     <div id={id} className={className}>
-      <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-3 lg:grid-cols-2">
         <MatchRows title="lastMatches" matches={last} teamId={team.id} />
         <MatchRows title="nextMatches" matches={next} teamId={team.id} />
       </div>

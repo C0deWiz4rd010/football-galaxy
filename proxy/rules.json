@@ -1,54 +1,37 @@
 {
-  "$comment": "Shared by proxy/football-data-proxy.mjs (dev) and deploy/hostinger/api/live.php (production). See proxy/SPEC.md.",
+  "$comment": "Shared by proxy/live-proxy.mjs (dev) and deploy/hostinger/api/live.php (production). See proxy/SPEC.md.",
   "hosts": [
-    "site.api.espn.com",
     "site.web.api.espn.com",
     "sports.core.api.espn.com",
-    "api.football-data.org",
     "api.openligadb.de",
-    "www.thesportsdb.com",
-    "www.wikidata.org"
+    "www.thesportsdb.com"
   ],
   "pathPrefixes": {
-    "site.api.espn.com": ["/apis/site/v2/sports/soccer/"],
-    "site.web.api.espn.com": ["/apis/v2/sports/soccer/", "/apis/common/v3/"],
+    "site.web.api.espn.com": ["/apis/site/v2/sports/soccer/", "/apis/v2/sports/soccer/", "/apis/common/v3/"],
     "sports.core.api.espn.com": ["/v2/sports/soccer/leagues/"],
-    "api.football-data.org": ["/v4/"],
     "api.openligadb.de": ["/getbltable/"],
-    "www.thesportsdb.com": ["/api/v1/json/123/"],
-    "www.wikidata.org": ["/w/api.php"]
+    "www.thesportsdb.com": ["/api/v1/json/123/"]
   },
   "ttl": [
-    { "host": "site.api.espn.com", "path": "/scoreboard$", "seconds": 30 },
-    { "host": "site.api.espn.com", "path": "/scoreboard\\?dates=\\d{8}(&|$)", "seconds": 10 },
-    { "host": "site.api.espn.com", "path": "/scoreboard\\?dates=", "seconds": 600 },
-    { "host": "site.api.espn.com", "path": "/summary\\?event=\\d+$", "seconds": 10 },
-    { "host": "site.api.espn.com", "path": "/statistics", "seconds": 300 },
-    { "host": "site.api.espn.com", "path": "/roster", "seconds": 1800 },
-    { "host": "site.api.espn.com", "path": "/schedule\\?season=\\d{4}$", "seconds": 86400 },
-    { "host": "site.api.espn.com", "path": "/schedule", "seconds": 600 },
-    { "host": "site.api.espn.com", "path": "/teams$", "seconds": 86400 },
+    { "host": "site.web.api.espn.com", "path": "/scoreboard$", "seconds": 30 },
+    { "host": "site.web.api.espn.com", "path": "/scoreboard\\?dates=\\d{8}(&|$)", "seconds": 10 },
+    { "host": "site.web.api.espn.com", "path": "/scoreboard\\?dates=", "seconds": 600 },
+    { "host": "site.web.api.espn.com", "path": "/summary\\?event=\\d+$", "seconds": 10 },
+    { "host": "site.web.api.espn.com", "path": "/statistics", "seconds": 300 },
+    { "host": "site.web.api.espn.com", "path": "/roster", "seconds": 1800 },
+    { "host": "site.web.api.espn.com", "path": "/schedule\\?season=\\d{4}$", "seconds": 86400 },
+    { "host": "site.web.api.espn.com", "path": "/schedule", "seconds": 600 },
     { "host": "site.web.api.espn.com", "path": "/standings\\?season=\\d{4}$", "seconds": 86400 },
     { "host": "site.web.api.espn.com", "path": "/standings", "seconds": 60 },
     { "host": "site.web.api.espn.com", "path": "/gamelog$", "seconds": 600 },
     { "host": "site.web.api.espn.com", "path": "/athletes/", "seconds": 21600 },
     { "host": "site.web.api.espn.com", "path": "/search", "seconds": 3600 },
     { "host": "sports.core.api.espn.com", "path": "/roster/\\d+$", "seconds": 600 },
-    { "host": "api.football-data.org", "path": "/competitions/WC/", "seconds": 86400 },
-    { "host": "api.football-data.org", "path": "^/v4/(matches|teams)/", "seconds": 86400 },
-    { "host": "api.football-data.org", "path": "/teams", "seconds": 86400 },
-    { "host": "api.football-data.org", "path": "/standings", "seconds": 300 },
-    { "host": "api.football-data.org", "path": "/scorers", "seconds": 900 },
-    { "host": "api.football-data.org", "path": "/matches", "seconds": 600 },
     { "host": "api.openligadb.de", "path": "", "seconds": 300 },
-    { "host": "www.thesportsdb.com", "path": "", "seconds": 86400 },
-    { "host": "www.wikidata.org", "path": "", "seconds": 604800 }
+    { "host": "www.thesportsdb.com", "path": "", "seconds": 86400 }
   ],
   "defaultTtlSeconds": 60,
   "maxStaleSeconds": 604800,
-  "upstreamBudget": {
-    "api.football-data.org": { "limit": 10, "windowSeconds": 60 }
-  },
   "clientRateLimit": { "limit": 240, "windowSeconds": 60 },
   "timeoutSeconds": 10,
   "maxBodyBytes": 10485760,

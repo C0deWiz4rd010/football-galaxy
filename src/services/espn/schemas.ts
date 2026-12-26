@@ -27,16 +27,6 @@ export const teamSchema = z.object({
 })
 export type EspnTeam = z.infer<typeof teamSchema>
 
-export const teamsResponseSchema = z.object({
-  sports: z
-    .array(
-      z.object({
-        leagues: z.array(z.object({ teams: z.array(z.object({ team: teamSchema.optional() })).optional() })).optional(),
-      }),
-    )
-    .optional(),
-})
-
 const statSchema = z.object({ name: str, type: str, value: num, displayValue: str })
 
 export const standingsResponseSchema = z.object({

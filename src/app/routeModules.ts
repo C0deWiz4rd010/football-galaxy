@@ -11,7 +11,6 @@ import { currentSeasonId } from '@/lib/season'
 
 export const routeModules = {
   compare: () => import('@/pages/Compare'),
-  coach: () => import('@/pages/CoachDetail'),
   cup: () => import('@/pages/CupPage'),
   league: () => import('@/pages/LeagueDashboard'),
   favorites: () => import('@/pages/FavoritesPage'),
@@ -30,15 +29,15 @@ export const routeModules = {
 type RouteModule = keyof typeof routeModules
 
 function moduleFor(segments: string[]): RouteModule | undefined {
-  const [first, second, , fourth] = segments
+  const [first, second] = segments
   if (!first) return 'today'
   if (first === 'world-cup-2026') return 'worldCup'
-  if (first in routeModules && first !== 'today' && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'coach' && first !== 'match' && first !== 'cup') {
+  if (first in routeModules && first !== 'today' && first !== 'league' && first !== 'team' && first !== 'player' && first !== 'match' && first !== 'cup') {
     return first as RouteModule
   }
   if (isCupId(first)) return second === 'match' ? 'match' : second ? undefined : 'cup'
   if (!isLeagueId(first)) return undefined
-  if (second === 'team') return fourth === 'coach' ? 'coach' : 'team'
+  if (second === 'team') return 'team'
   if (second === 'player') return 'player'
   if (second === 'match') return 'match'
   return 'league'

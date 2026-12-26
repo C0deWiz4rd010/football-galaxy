@@ -10,10 +10,10 @@ import { fetchedAtOf, fetchLiveJson, wasServedStale } from '@/services/net/liveC
 
 import type { CupId, CupStanding, CupTable, LeagueId, Match } from '../types'
 
-import { clubScheduleUrl, espnSlugByCompetition, leagueCoreUrls, monthScoreboardUrl, standingsUrl } from './endpoints'
+import { clubScheduleUrl, espnSlugByCompetition, monthScoreboardUrl, standingsUrl } from './endpoints'
 import { seasonMonths, statOf } from './league'
 import { mapClub, mapEvent } from './mapMatch'
-import { eventsResponseSchema, standingsResponseSchema, teamsResponseSchema } from './schemas'
+import { eventsResponseSchema, standingsResponseSchema } from './schemas'
 
 export async function getCupTable(cupId: CupId): Promise<CupTable> {
   const url = standingsUrl(espnSlugByCompetition[cupId])
@@ -66,6 +66,6 @@ export function getClubCupMatches(cupId: CupId, clubId: string): Promise<Match[]
 
 /** Ids of the clubs in a league, to tell which clubs of a cup have pages here. */
 export async function getLeagueClubIds(leagueId: LeagueId): Promise<string[]> {
-  const raw = await fetchLiveJson<unknown>(leagueCoreUrls(espnSlugByCompetition[leagueId]).teams)
-  return (teamsResponseSchema.parse(raw).sports?.[0]?.leagues?.[0]?.teams ?? []).flatMap(({ team }) => team?.id ?? [])
+  const raw = await fetchLiveJson<unknown>(standingsUrl(espnSlugByCompetition[leagueId]))
+  return (standingsResponseSchema.parse(raw).children?.[0]?.standings?.entries ?? []).flatMap(({ team }) => team?.id ?? [])
 }

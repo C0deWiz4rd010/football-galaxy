@@ -14,9 +14,8 @@ describe('routeMeta', () => {
     expect(meta.description).toContain('Bundesliga')
   })
 
-  it('distinguishes team, coach and player pages below a league', () => {
+  it('distinguishes team and player pages below a league', () => {
     expect(routeMeta('/serie-a/team/103', t).title).toBe(de.teamDetailTitle)
-    expect(routeMeta('/serie-a/team/103/coach', t).title).toBe(de.coachDetailTitle)
     expect(routeMeta('/serie-a/player/espn-1', t).title).toBe(de.playerDetailTitle)
   })
 

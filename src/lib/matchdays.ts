@@ -1,12 +1,23 @@
-import type { Match } from '@/services/types'
+import type { LeagueId, Match } from '@/services/types'
 
-import { pairClubs } from './clubMatching'
+/** The matchday of every pairing of a season, keyed `homeId-awayId`. */
+export type MatchdayIndex = Record<string, number>
 
-/** Matchday numbers from football-data.org, keyed by that source's own club ids. */
-export interface MatchdayIndex {
-  clubs: Array<{ id: string; names: string[] }>
-  /** `[homeId, awayId, matchday]` for every fixture of the season. */
-  fixtures: Array<[string, string, number]>
+/** Written by scripts/update-season-data.mjs once per season. */
+interface MatchdayFile {
+  /** Starting year. */
+  season: number
+  /** Pairings of ESPN club ids, one list per matchday. */
+  rounds: string[][]
+}
+
+const files = import.meta.glob<MatchdayFile>('../data/matchdays/*.json', { import: 'default' })
+
+/** Empty without a file for this season: rounds are then labelled by their dates. */
+export async function loadMatchdays(leagueId: LeagueId, seasonStart: number): Promise<MatchdayIndex> {
+  const file = await files[`../data/matchdays/${leagueId}.json`]?.()
+  if (file?.season !== seasonStart) return {}
+  return Object.fromEntries(file.rounds.flatMap((pairings, index) => pairings.map((pairing) => [pairing, index + 1])))
 }
 
 /**
@@ -15,15 +26,6 @@ export interface MatchdayIndex {
  * the fixture whatever its date: a rescheduled game keeps its matchday.
  */
 export function withMatchdays(matches: Match[], index: MatchdayIndex | undefined): Match[] {
-  if (!index || matches.every((match) => match.matchday > 0)) return matches
-  const teams = new Map(matches.flatMap((match) => [match.homeTeam, match.awayTeam]).map((team) => [team.id, team]))
-  const { pairs } = pairClubs(
-    [...teams.values()].map((team) => ({ id: team.id, names: [team.name] })),
-    index.clubs,
-  )
-  const idBySource = new Map(pairs.map(({ left, right }) => [right.id, left.id]))
-  const matchdayByPairing = new Map(index.fixtures.map(([home, away, matchday]) => [`${idBySource.get(home)}|${idBySource.get(away)}`, matchday]))
-  return matches.map((match) =>
-    match.matchday > 0 ? match : { ...match, matchday: matchdayByPairing.get(`${match.homeTeam.id}|${match.awayTeam.id}`) ?? 0 },
-  )
+  if (!index) return matches
+  return matches.map((match) => (match.matchday > 0 ? match : { ...match, matchday: index[`${match.homeTeam.id}-${match.awayTeam.id}`] ?? 0 }))
 }

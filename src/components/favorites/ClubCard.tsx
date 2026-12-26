@@ -70,7 +70,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
   if (european.isError) failed.push(european)
 
   return (
-    <li className="stat-card grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center">
+    <li className="stat-card grid grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center">
       <div className="min-w-0">
         <div className="flex items-start gap-1">
           <h3 className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
       </div>
 
       {matches ? (
-        <dl className="grid gap-3 border-t border-border/60 pt-3 sm:grid-cols-2 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+        <dl className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-2 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
           <Fact label={t(running ? 'runningMatch' : 'nextMatch')}>
             {next ? (
               <>
@@ -131,7 +131,7 @@ export function ClubCard({ entry, index, total, onMove }: { entry: FavoriteEntry
           </Fact>
         </dl>
       ) : matchesQuery.isPending ? (
-        <div role="status" className="grid gap-3 sm:grid-cols-2">
+        <div role="status" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <span className="sr-only">{t('loading')}</span>
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />

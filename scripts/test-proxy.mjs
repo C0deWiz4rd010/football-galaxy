@@ -28,7 +28,7 @@ if (usePhp) {
   server = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', root], { env, stdio: 'inherit' })
   proxyUrl = `http://127.0.0.1:${port}/api/live.php`
 } else {
-  server = spawn(process.execPath, ['proxy/football-data-proxy.mjs'], { env, stdio: 'inherit' })
+  server = spawn(process.execPath, ['proxy/live-proxy.mjs'], { env, stdio: 'inherit' })
   proxyUrl = `http://127.0.0.1:${port}/api/live`
 }
 

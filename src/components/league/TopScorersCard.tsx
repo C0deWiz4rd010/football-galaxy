@@ -3,12 +3,10 @@ import { memo } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
-import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLocale } from '@/contexts/LocaleContext'
-import { getPlayerPhotoSources } from '@/lib/assetSources'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { Assist, Scorer } from '@/services/types'
 
 type Item = Scorer | Assist
@@ -30,25 +28,11 @@ const ScorersItem = memo(function ScorersItem({
       onClick={() => navigate(`/${item.player.leagueId}/player/${item.player.id}`)}
       className="interactive-card surface-soft flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-left hover:border-border/70 hover:bg-background/60"
     >
-      <div className="relative h-11 w-11 shrink-0">
-        <AssetImage
-          src={item.player.photo}
-          fallbackSrc={[
-            ...getPlayerPhotoSources(item.player),
-            createPlayerAvatar(
-              initialsFromName(item.player.name),
-              item.team.primaryColor,
-            ),
-          ]}
-          alt=""
-          className="h-11 w-11 rounded-full object-cover"
-          loading="lazy"
-        />
-      </div>
+      <PlayerPhoto player={item.player} color={item.team.primaryColor} size={44} className="rounded-full" />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{item.player.name}</p>
+            <p className="line-clamp-2 break-words text-sm font-semibold leading-tight">{item.player.name}</p>
             <p className="text-xs text-muted-foreground">{item.team.shortName}</p>
           </div>
           <div className="text-right">
@@ -59,7 +43,7 @@ const ScorersItem = memo(function ScorersItem({
           </div>
         </div>
       </div>
-      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <ArrowUpRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
     </button>
   )
 })
@@ -101,19 +85,7 @@ export function TopScorersCard({
                   className="flex min-w-0 flex-1 items-center gap-2.5 py-2 text-left text-sm transition-colors hover:text-primary"
                 >
                   <span className="w-4 shrink-0 font-mono text-2xs text-muted-foreground">{index + 1}</span>
-                  <AssetImage
-                    src={item.player.photo}
-                    fallbackSrc={[
-                      ...getPlayerPhotoSources(item.player),
-                      createPlayerAvatar(
-                        initialsFromName(item.player.name),
-                        item.team.primaryColor,
-                      ),
-                    ]}
-                    alt=""
-                    className="h-8 w-8 shrink-0 rounded-full object-cover"
-                    loading="lazy"
-                  />
+                  <PlayerPhoto player={item.player} color={item.team.primaryColor} size={32} className="rounded-full" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{item.player.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{item.team.shortName}</span>

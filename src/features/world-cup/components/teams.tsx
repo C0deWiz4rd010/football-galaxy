@@ -116,7 +116,6 @@ export function WorldCupTeamProfile({ team, playersCount }: { playersCount: numb
           </div>
         </div>
         <dl className="grid min-w-[220px] gap-2 text-sm">
-          <ProfileLine label={t('wcCoach')} value={team.coach ?? t('notAnnounced')} />
           <ProfileLine label={t('squad')} value={t('playersCount', { count: playersCount })} />
           <ProfileLine label={t('statusLabel')} value={team.placeholder ? t('wcQualificationPending') : t('wcConfirmed')} />
         </dl>
@@ -158,7 +157,7 @@ export function WorldCupSquadByPosition({ players }: { players: WorldCupSquadPla
             <p className="mb-1 text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('wcComposition')}</p>
             <SquadPositionChart players={players} />
           </div>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {sections.map(({ bucket, members }) => (
               <div key={bucket} className="surface-soft rounded-md p-3">
                 <div className="mb-2 flex items-center justify-between">

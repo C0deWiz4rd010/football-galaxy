@@ -2,7 +2,8 @@
  * Pairs the clubs of one league across two data sources by name ("FC Cologne"
  * and "1. FC Köln"). The sources share no ids.
  *
- * No runtime imports: scripts/verify-live-data.mjs loads this file directly.
+ * Used by scripts/update-season-data.mjs and scripts/verify-live-data.mjs, which
+ * load this file directly, so it has no imports.
  */
 
 const NOISE = new Set([

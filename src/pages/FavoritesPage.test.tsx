@@ -15,7 +15,6 @@ import FavoritesPage from './FavoritesPage'
 vi.mock('@/services/footballData', () => ({
   getLeagueSummary: vi.fn(),
   getMatches: vi.fn(),
-  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
   forgetLeague: vi.fn(),
   withRecentForm: (standings: unknown) => standings,
 }))

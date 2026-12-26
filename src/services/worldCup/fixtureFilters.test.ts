@@ -1,43 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { filterWorldCupFixtures } from '@/features/world-cup/utils'
+import payload from '@/test/payloads/espn/world-cup.json'
 
-import { mapFixture } from './footballDataProvider'
+import { mapFixture, type EspnWorldCupEvent } from './espnProvider'
 
-describe('World Cup fixture filters', () => {
-  it('filters by status, group, team, and search query', () => {
-    const liveMexico = mapFixture({
-      id: 1,
-      utcDate: '2026-06-11T19:00:00Z',
-      status: 'IN_PLAY',
-      stage: 'GROUP_STAGE',
-      group: 'GROUP_A',
-      venue: 'Estadio Azteca',
-      homeTeam: { id: 26, name: 'Mexico', tla: 'MEX' },
-      awayTeam: { id: 27, name: 'Canada', tla: 'CAN' },
-      score: { fullTime: { home: 1, away: 0 } },
-    })
-
-    const scheduledUsa = mapFixture({
-      id: 2,
-      utcDate: '2026-06-12T02:00:00Z',
-      status: 'TIMED',
-      stage: 'GROUP_STAGE',
-      group: 'GROUP_B',
-      homeTeam: { id: 28, name: 'United States', tla: 'USA' },
-      awayTeam: { id: 29, name: 'Wales', tla: 'WAL' },
-    })
-
-    const filtered = filterWorldCupFixtures([liveMexico, scheduledUsa], {
-      search: 'mexico',
-      status: 'live',
-      group: 'A',
-      stage: 'all',
-      teamId: liveMexico.homeTeam.id,
-    })
-
-    expect(filtered).toHaveLength(1)
-    expect(filtered[0]?.id).toBe('fd-1')
-    expect(filtered[0]?.group).toBe('A')
-  })
+it('filters by status, group, team and search text, also in the shown language', () => {
+  const fixtures = (payload.events as EspnWorldCupEvent[]).map(mapFixture)
+  const mexico = fixtures.flatMap(({ homeTeam, awayTeam }) => [homeTeam, awayTeam]).find((team) => team.code === 'MEX')!
+  const all = { search: '', status: 'all', group: 'all', stage: 'all', teamId: 'all' } as const
+  expect(filterWorldCupFixtures(fixtures, { ...all, search: 'mexico', status: 'finished', group: 'A', teamId: mexico.id })).toHaveLength(3)
+  expect(filterWorldCupFixtures(fixtures, { ...all, status: 'live' })).toHaveLength(0)
+  expect(filterWorldCupFixtures(fixtures, { ...all, stage: 'round-of-32' })).toHaveLength(16)
+  expect(filterWorldCupFixtures(fixtures, { ...all, search: 'deutschland' }, ({ homeTeam }) => (homeTeam.code === 'GER' ? 'Deutschland' : ''))).not.toHaveLength(0)
 })

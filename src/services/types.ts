@@ -24,7 +24,6 @@ export interface Cup extends Competition {
 export interface League extends Competition {
   id: LeagueId
   country: string
-  apiCode: string
   theSportsDbLeagueId: string
   theSportsDbLeagueName: string
   accentClass: string
@@ -221,13 +220,8 @@ export interface Player {
   age?: number
   heightCm?: number
   weightKg?: number
-  photo: string
-  /**
-   * Optional ordered list of additional photo URLs to attempt before falling
-   * back to the synthetic avatar. Consumers feed this list to `AssetImage`
-   * so a single broken upstream URL never breaks the UI.
-   */
-  photoSources?: string[]
+  /** Only when the source names one; `PlayerPhoto` finds the others by id. */
+  photo?: string
   /** No free source provides market values or contracts; only set when known. */
   marketValueEurCents?: number
   contractUntil?: string
@@ -295,7 +289,6 @@ export interface Club {
    * `AssetImage`, which walks the chain on each `onError`.
    */
   crestSources?: string[]
-  manager?: string
   stadium?: string
   capacity?: number
   primaryColor?: string
@@ -371,8 +364,7 @@ export interface PlayerRef {
   leagueId: LeagueId
   name: string
   number?: number
-  photo: string
-  photoSources?: string[]
+  photo?: string
   flag?: string
   nationality?: string
   appearances: number

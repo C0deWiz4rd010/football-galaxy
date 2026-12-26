@@ -2,7 +2,7 @@ import type { Locale } from '@/contexts/LocaleContext'
 
 /**
  * Country names in the UI language. Providers deliver English names (ESPN
- * nationalities) or FIFA codes (football-data.org national teams); both are
+ * nationalities) or FIFA codes (national teams); both are
  * resolved to an ISO 3166 region and rendered with Intl.DisplayNames.
  */
 

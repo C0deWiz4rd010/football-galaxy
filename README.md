@@ -16,7 +16,6 @@ retry action.
 - Match centre for every match: timeline, line-ups, statistics, effect on the table, `.ics` export
 - Champions, Europa and Conference League: matches, league phase and knockout bracket
 - Team pages (next match, squad, results, home/away record, comparison with last season, charts)
-  and coach pages
 - Player pages (match log, form from the last five appearances with its formula, percentiles)
 - Comparison of up to four players or clubs, across leagues, shareable by link
 - Players and teams explorer, command-palette search
@@ -35,20 +34,26 @@ retry action.
 
 ## Data sources
 
-| Source | Key | Used for |
-|---|---|---|
-| ESPN (keyless) | — | **Primary:** tables, matches, leaders, rosters, players, live scores, search |
-| football-data.org | free tier, proxy-only `FOOTBALL_DATA_API_KEY` | World Cup 2026 archive, stadium/coach metadata on team pages, fallback league source |
-| OpenLigaDB (keyless) | — | Bundesliga table fallback |
-| TheSportsDB | public key `123` | Crests and club metadata only |
-| Wikidata | — | Player portraits (only matches described as footballers) |
+Every source is **free and needs no API key**, and all of them allow requests straight from the
+browser. The app therefore works on any static host without a server.
 
-League cascade ([`src/services/footballData.ts`](src/services/footballData.ts)):
-**ESPN → football-data.org → OpenLigaDB** (Bundesliga table only). Team, squad and player pages
-are keyed by ESPN ids and therefore use ESPN only.
+| Source | Used for |
+|---|---|
+| ESPN | **Primary:** tables, matches, leaders, rosters, players, live scores, search, cups, World Cup 2026 |
+| OpenLigaDB | Bundesliga table when ESPN fails; Bundesliga matchday numbers (build data) |
+| TheSportsDB (public key `123`, part of the URL) | Stadium capacity and crests; matchday numbers of the other leagues (build data) |
+| Wikimedia Commons, Wikidata, TheSportsDB | Player photos (addresses are build data) |
 
-The **World Cup 2026** ended on 2026-07-19 and runs in archive mode: the data is loaded once from
-football-data.org, stays fresh for 24 h and is not polled.
+The app uses the ESPN host `site.web.api.espn.com`: `site.api.espn.com` has the same data but does
+not let browsers on other sites read it. Three things the browser cannot get are part of the build,
+in `src/data/`: the matchday of every pairing, the club colours and the addresses of the player photos. Run `npm run update:season`
+once per season, when the new fixtures are out; until then rounds are labelled by their dates. Run `npm run update:photos` after each transfer window. A photo is only
+taken when the ESPN id, or name and birthday, match; players without a free photo get an avatar with
+their initials.
+Coaches are left out on purpose: no free source is current.
+
+The **World Cup 2026** ended on 2026-07-19 and runs in archive mode: the data is loaded once, stays
+fresh for 24 h and is not polled.
 
 Data fetching uses TanStack Query with a persisted cache (busted by the app version); external
 responses are validated with Zod.
@@ -59,27 +64,19 @@ Requirements: **Node 22+** (used in CI) and npm.
 
 ```bash
 npm ci
-cp .env.example .env      # add FOOTBALL_DATA_API_KEY for the World Cup archive and fallbacks
-npm run dev:all
+npm run dev
 ```
 
-`npm run dev:all` starts:
-
-- Vite on `http://localhost:5173/`
-- the dev proxy on `http://localhost:8787/api/live`
-
-`npm run dev` alone starts the frontend without the proxy, so no data arrives; a dev-only banner
-then reminds you to use `npm run dev:all`. All environment variables are documented in
-[`.env.example`](.env.example). Only `VITE_`-prefixed variables reach the browser; the API key
-stays on the proxy.
+The app then runs on `http://localhost:5173/` with live data. No `.env` file is needed; the optional
+variables are documented in [`.env.example`](.env.example).
 
 ## Scripts
 
 | Script | Purpose |
 |---|---|
-| `npm run dev:all` | Vite + dev proxy together (recommended) |
-| `npm run dev` | Vite only |
-| `npm run proxy:dev` | Node dev proxy only (reads `.env`) |
+| `npm run dev` | Development server, asks the sources directly |
+| `npm run dev:all` | Development server + dev proxy, to work on the proxy |
+| `npm run proxy:dev` | Node dev proxy only |
 | `npm run build` | Type check + production build to `dist/` |
 | `npm run build:hostinger` | Hostinger package to `dist-hostinger/` (app + PHP proxy + `.htaccess`) |
 | `npm run preview` | Serve the production build locally |
@@ -89,19 +86,21 @@ stays on the proxy.
 | `npm run test:coverage` | Vitest with coverage |
 | `npm run test:proxy` | Proxy contract tests against the Node proxy |
 | `npm run test:proxy:php` | Same contract tests against the PHP proxy (needs PHP) |
-| `npm run verify:data` | Cross-checks ESPN vs football-data.org tables for all five leagues |
+| `npm run verify:data` | Cross-checks ESPN with its own results, OpenLigaDB and TheSportsDB for all five leagues |
+| `npm run update:season` | Rewrites `src/data/` for a new season (about 15 minutes, rate limit) |
+| `npm run update:photos` | Rewrites `src/data/playerPhotos/` (about 5 minutes; with `-- --sportsdb` up to 2 hours, more photos) |
 
-## Proxy
+## Proxy (optional)
 
-The browser never receives provider secrets, and ESPN does not allow direct browser calls (CORS).
-All live requests therefore go through a proxy. There are two implementations of one
+The app needs no proxy. One adds a cache shared by all visitors: fewer requests to the sources and
+a stored copy when a source is down. There are two implementations of one
 specification ([`proxy/SPEC.md`](proxy/SPEC.md)) with shared rules
 ([`proxy/rules.json`](proxy/rules.json): host allowlist, TTL per route, limits):
 
-- **Node dev proxy** — [`proxy/football-data-proxy.mjs`](proxy/football-data-proxy.mjs)
+- **Node dev proxy** — [`proxy/live-proxy.mjs`](proxy/live-proxy.mjs)
   (in-memory cache, `npm run proxy:dev`)
 - **PHP production proxy** — [`deploy/hostinger/api/live.php`](deploy/hostinger/api/live.php)
-  (file cache, stale-on-error, shared football-data.org budget of 10 requests/minute)
+  (file cache, stale-on-error)
 
 Both are covered by the contract tests in [`proxy/tests/`](proxy/tests/).
 
@@ -113,9 +112,9 @@ Both are covered by the contract tests in [`proxy/tests/`](proxy/tests/).
 guide: [`docs/deploy-hostinger.md`](docs/deploy-hostinger.md).
 
 **GitHub Pages.** The release workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml))
-also deploys to Pages. Pages has no proxy, so the site shows a "Keine Datenquelle verbunden" banner
-and no data — unless the repository variable `VITE_LIVE_DATA_PROXY_URL` points at a deployed proxy
-(e.g. the Hostinger `live.php`) whose `ALLOWED_ORIGINS` includes the Pages origin.
+also deploys to <https://c0dewiz4rd010.github.io/football-galaxy/>, which asks the sources directly.
+The repository variable `VITE_LIVE_DATA_PROXY_URL` can point it at a deployed proxy whose
+`ALLOWED_ORIGINS` includes the Pages origin.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, type check, tests, build and
 the Node + PHP proxy contract tests.
@@ -133,18 +132,19 @@ src/
   components/   layout, today, league, match, cup, team, player, compare, favorites, charts,
                 settings, shared, ui
   contexts/     data source, favourites, locale, palette
+  data/         matchdays, club colours (npm run update:season), player photos (npm run update:photos)
   features/     galaxy-map, world-cup
   hooks/        hooks incl. queries/ (TanStack Query hooks)
   i18n/         de.ts (source of truth), en.ts (loaded on demand), catalogs.ts, catalog test
   lib/          leagues, season, table zones, percentiles, ratings, data invariants, …
   pages/        page components incl. world-cup/
-  services/     footballData.ts (cascade), espn/, footballDataOrg.ts, openLigaDb/,
-                thesportsdb/, wikidata.ts, worldCup/, net/ (fetch client), config/ (proxy URL)
+  services/     footballData.ts (cascade), espn/, openLigaDb/,
+                thesportsdb/, worldCup/, net/ (fetch client), config/ (proxy URL)
   shared/       design tokens, fonts, shared UI
   test/         test setup, fixtures, real payloads
 proxy/          Node dev proxy, SPEC.md, rules.json, contract tests
 deploy/         Hostinger PHP proxy and config sample
-scripts/        build-hostinger, test-proxy, verify-live-data
+scripts/        build-hostinger, test-proxy, update-season-data, update-player-photos, verify-live-data
 public/         icons, manifest, Open Graph image
 docs/           plans/, design-system.md, deploy-hostinger.md, memory.md, qa/, …
 ```

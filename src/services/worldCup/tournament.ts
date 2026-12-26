@@ -2,14 +2,14 @@
 // data — they are static tournament metadata (host nations, venue cities, the
 // official window and field size) that the live API does not return as a single
 // payload. Fixtures, standings, teams and brackets always come from the
-// football-data.org archive (via the proxy); only this descriptive shell is
-// hard-coded.
+// ESPN archive; only this descriptive shell is hard-coded.
 export const worldCupTournament = {
   id: 'world-cup-2026' as const,
   name: 'World Cup 2026',
   season: '2026',
-  startsAt: '2026-06-11T00:00:00Z',
-  endsAt: '2026-07-19T23:59:59Z',
+  // Inside both days in European and American time zones alike.
+  startsAt: '2026-06-11T12:00:00Z',
+  endsAt: '2026-07-19T21:59:59Z',
   hostCountries: ['Canada', 'Mexico', 'United States'],
   hostCities: [
     'Atlanta',

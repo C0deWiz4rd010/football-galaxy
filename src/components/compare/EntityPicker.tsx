@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import { AssetImage } from '@/components/shared/AssetImage'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLocale } from '@/contexts/LocaleContext'
 import { MIN_SEARCH_LENGTH, useFootballSearch } from '@/hooks/queries/search'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { getLeague } from '@/lib/leagues'
 import { cn } from '@/lib/utils'
-import { createPlayerAvatar, createTeamCrest, initialsFromName } from '@/lib/visualAssets'
+import { createTeamCrest, initialsFromName } from '@/lib/visualAssets'
 import type { SearchHit } from '@/services/espn/search'
 
 /** Search box that adds a player or club to the comparison. */
@@ -82,12 +83,11 @@ export function EntityPicker({ kind, taken, onPick }: { kind: 'player' | 'team';
                 onMouseEnter={() => setActive(index)}
                 className={cn('flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm', index === activeIndex && 'bg-foreground/8')}
               >
-                <AssetImage
-                  src={hit.image ?? ''}
-                  fallbackSrc={kind === 'player' ? createPlayerAvatar(initialsFromName(hit.name), color) : createTeamCrest(initialsFromName(hit.name))}
-                  alt=""
-                  className={cn('size-8 shrink-0', kind === 'player' ? 'rounded-full bg-muted object-cover' : 'object-contain')}
-                />
+                {kind === 'player' ? (
+                  <PlayerPhoto player={{ id: hit.id, leagueId: hit.leagueId, name: hit.name, photo: hit.image }} color={color} size={32} className="rounded-full" />
+                ) : (
+                  <AssetImage src={hit.image} fallbackSrc={createTeamCrest(initialsFromName(hit.name))} alt="" className="size-8 shrink-0 object-contain" />
+                )}
                 <span className="min-w-0 flex-1 truncate">{hit.name}</span>
                 <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{hit.subtitle ?? abbreviation}</span>
               </li>

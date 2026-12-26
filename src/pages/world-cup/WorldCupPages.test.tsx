@@ -1,40 +1,28 @@
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/services/net/liveClient', () => {
-  class LiveHttpError extends Error {
-    status: number
-    constructor(status: number) {
-      super(`HTTP ${status}`)
-      this.status = status
-    }
-  }
-  return { fetchLiveJson: vi.fn(), LiveHttpError }
-})
+vi.mock('@/services/net/liveClient', async (original) => ({ ...(await original<typeof import('@/services/net/liveClient')>()), fetchLiveJson: vi.fn() }))
 
 import { fetchLiveJson } from '@/services/net/liveClient'
-import { worldCupKnockoutMatches } from '@/test/payloads/worldCupKnockout'
+import payload from '@/test/payloads/espn/world-cup.json'
 import { renderRoute } from '@/test/renderWithProviders'
 
 import { WorldCupMatchDetailPage } from './WorldCupPages'
 
-const fetchMock = vi.mocked(fetchLiveJson)
-
 afterEach(() => vi.clearAllMocks())
 
 describe('World Cup match page', () => {
-  it('shows a shoot-out as a draw after extra time plus the penalty result', async () => {
-    // Real payload: Germany 1:1 Paraguay a.e.t., 3:4 on penalties (football-data sends fullTime 4:5).
-    fetchMock.mockResolvedValue(worldCupKnockoutMatches.shootout as never)
+  it('shows a shoot-out as a draw plus the penalties, with course, line-ups and statistics', async () => {
+    vi.mocked(fetchLiveJson).mockImplementation(async (url: string) => (url.includes('/summary') ? payload.summary : { events: url.includes('202606') ? payload.events : [] }) as never)
 
-    renderRoute(<WorldCupMatchDetailPage />, {
-      path: '/world-cup-2026/match/:matchId',
-      url: `/world-cup-2026/match/fd-${worldCupKnockoutMatches.shootout.id}`,
-    })
+    renderRoute(<WorldCupMatchDetailPage />, { path: '/world-cup-2026/match/:matchId', url: `/world-cup-2026/match/${payload.summary.header.id}` })
 
-    // Final score and the 90-minute score are both 1:1.
-    expect(await screen.findAllByText('1:1')).toHaveLength(2)
-    expect(screen.getByText('Paraguay gewinnt 4:3 im Elfmeterschießen')).toBeInTheDocument()
+    expect(await screen.findByText('Paraguay gewinnt 4:3 im Elfmeterschießen')).toBeInTheDocument()
     expect(screen.queryByText('4:5')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Verlauf' })).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveTextContent('Ballbesitz')
+    expect(screen.getByRole('region', { name: 'Deutschland' })).toHaveTextContent('Neuer')
+    // National teams have no player pages here.
+    expect(screen.queryByRole('link', { name: /Neuer/ })).not.toBeInTheDocument()
   })
 })

@@ -164,7 +164,7 @@ export function MatchweekCard({ matches, weeks: given }: { matches?: Match[]; we
       {!week ? (
         <EmptyState title={t('noFixtures')} description={t('noFixturesHint')} className="min-h-0 border-0 p-0" />
       ) : (
-        <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-3 lg:grid-cols-2">
           {days.map(([day, dayMatches]) => (
             <div key={day}>
               <h3 className="border-b border-border/60 pb-1 text-xs font-semibold uppercase tracking-eyebrow text-muted-foreground">

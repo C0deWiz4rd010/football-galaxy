@@ -50,7 +50,7 @@ export function LeagueDashboardSkeleton({ league }: { league?: League }) {
 
       <Skeleton className="h-[3.25rem] rounded-md sm:w-96" />
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="stat-card space-y-3 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>

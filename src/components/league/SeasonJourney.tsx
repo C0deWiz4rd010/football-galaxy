@@ -111,7 +111,7 @@ function Journey({ steps, standings }: { steps: JourneyStep[]; standings: Standi
         </p>
       </section>
 
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <section className="stat-card" aria-labelledby="positions-heading">
           <h2 id="positions-heading" className="text-base font-semibold tracking-tight">{t('positionHistory')}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t('positionHistoryHint')}</p>

@@ -76,7 +76,8 @@ function SideEvents({ match, side }: { match: Match; side: MatchEvent['side'] })
   const lines = eventLines(match.events, side)
   if (!lines.length) return null
   return (
-    <ul className={cn('row-start-2 min-w-0 space-y-0.5 pb-2 text-2xs text-muted-foreground', side === 'home' ? 'col-start-1 text-right' : 'col-start-3')}>
+    // On phones the names also use the empty space below the time and the star.
+    <ul className={cn('row-start-2 min-w-0 space-y-0.5 pb-2 text-2xs text-muted-foreground', side === 'home' ? 'col-start-1 -ml-12 text-right sm:ml-0' : 'col-start-3 -mr-10 sm:mr-0')}>
       {lines.map(({ event, minutes }) => (
         <li key={event.id} className="break-words">
           {event.type === 'red' ? (

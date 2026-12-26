@@ -77,7 +77,7 @@ function Course({ match, center }: { match: Match; center: MatchCenter }) {
         ) : null}
         {/* An abandoned match has a course too. */}
         {center.details?.timeline.length ? <MatchTimeline match={match} timeline={center.details.timeline} /> : null}
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {form}
           <WithDetails center={center}>{meetings}</WithDetails>
         </div>
@@ -87,7 +87,7 @@ function Course({ match, center }: { match: Match; center: MatchCenter }) {
   return (
     <WithDetails center={center}>
       {(details) => (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <MatchTimeline match={match} timeline={details.timeline} />
           <div className="grid gap-4">
             {impact ? <TableImpact match={match} impact={impact} /> : null}

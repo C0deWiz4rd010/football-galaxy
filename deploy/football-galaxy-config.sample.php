@@ -1,6 +1,7 @@
 <?php
 /**
- * Football Galaxy proxy configuration for Hostinger.
+ * Football Galaxy proxy configuration for Hostinger. Optional: the proxy works
+ * without this file, and no data source needs a key.
  *
  * Copy to the home directory of the hosting account, NEXT TO public_html
  * (not inside it), as `football-galaxy-config.php`:
@@ -11,9 +12,6 @@
  * Environment variables with the same names take precedence.
  */
 return [
-    // football-data.org free-tier key: https://www.football-data.org/client/register
-    'FOOTBALL_DATA_API_KEY' => '',
-
     // Only needed when another origin (e.g. a staging domain) calls the proxy.
     // Same-origin requests from the app itself always pass.
     'ALLOWED_ORIGINS' => '',

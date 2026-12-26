@@ -4,19 +4,17 @@ import { useQueries } from '@tanstack/react-query'
 
 import { clubLines } from '@/components/charts/chartTheme'
 import { ProfileRadar } from '@/components/charts/ProfileRadar'
-import { AssetImage } from '@/components/shared/AssetImage'
 import { FormBadge } from '@/components/shared/FormBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useDataSource } from '@/contexts/DataSourceContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { playerLogQuery } from '@/hooks/queries/clubs'
 import { footballQueries, useLeagueSummaries } from '@/hooks/queries/football'
-import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { buildMetricPools, comparablePool, percentileRank, playerMetrics } from '@/lib/percentiles'
 import { playerForm } from '@/lib/playerForm'
 import { positionShortKey } from '@/lib/positions'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import { isNotFoundError } from '@/services/errors'
 import type { Player } from '@/services/types'
 
@@ -67,7 +65,7 @@ export function PlayerComparison({ entries, onRemove }: { entries: Entry[]; onRe
 
   const compared = players.flatMap((player, index) => (player ? [{ player, slot: entries[index]!.slot }] : []))
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <section className="stat-card">
         <CompareTable
           caption={t('compareHeading')}
@@ -87,12 +85,7 @@ export function PlayerComparison({ entries, onRemove }: { entries: Entry[]; onRe
                 onRemove={() => onRemove(slot)}
                 image={
                   player ? (
-                    <AssetImage
-                      src={player.photo}
-                      fallbackSrc={[...getPlayerPhotoSources(player), createPlayerAvatar(initialsFromName(player.name), team?.primaryColor)]}
-                      alt=""
-                      className="size-14 rounded-full bg-muted object-cover"
-                    />
+                    <PlayerPhoto player={player} color={team?.primaryColor} size={56} className="rounded-full" />
                   ) : query.isPending ? (
                     <Skeleton className="size-14 rounded-full" />
                   ) : null

@@ -6,7 +6,8 @@ import { useDataSource } from '@/contexts/DataSourceContext'
 import { useNow } from '@/hooks/useNow'
 import { mergeScores } from '@/lib/liveScores'
 import { buildLiveTable } from '@/lib/liveTable'
-import { withMatchdays, type MatchdayIndex } from '@/lib/matchdays'
+import { loadMatchdays, withMatchdays, type MatchdayIndex } from '@/lib/matchdays'
+import { parseSeasonStartYear, seasonStartYear } from '@/lib/season'
 import { tableMismatches } from '@/lib/tableConsistency'
 import * as football from '@/services/footballData'
 import { queryKeys, staleTimes } from '@/services/queryKeys'
@@ -33,12 +34,13 @@ export const footballQueries = {
   matchdays: (leagueId: LeagueId | undefined, season: string) =>
     queryOptions<MatchdayIndex>({
       queryKey: queryKeys.football.matchdays(leagueId, season),
-      queryFn: () => football.getMatchdays({ leagueId, season }),
+      queryFn: () => loadMatchdays(leagueId!, parseSeasonStartYear(season) ?? seasonStartYear()),
       enabled: Boolean(leagueId),
       staleTime: staleTimes.matchdays,
       // Optional extra: without it rounds are labelled by their dates.
       retry: false,
-      meta: { silent: true },
+      // Part of the build, so there is nothing to save in the browser.
+      meta: { silent: true, persist: false },
     }),
   team: (leagueId: LeagueId | undefined, season: string, teamId: string | undefined) =>
     queryOptions<Team>({

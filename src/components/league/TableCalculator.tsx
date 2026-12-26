@@ -178,7 +178,7 @@ function Calculator({ standings, matches, actual }: { standings: Standing[]; mat
   const arrow = 'flex size-11 items-center justify-center rounded-full border border-border/60 hover:bg-foreground/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
       <div className="space-y-4">
         <section className="stat-card" aria-labelledby="calculator-heading">
           <h2 id="calculator-heading" className="text-lg font-semibold tracking-tight">{t('calculatorHeading')}</h2>

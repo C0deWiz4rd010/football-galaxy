@@ -12,37 +12,20 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { AssetImage } from '@/components/shared/AssetImage'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { Segmented } from '@/components/shared/Segmented'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/contexts/LocaleContext'
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery'
-import { getPlayerPhotoSources } from '@/lib/assetSources'
 import { useUrlState } from '@/hooks/useUrlState'
 import { POSITION_ORDER, positionGroupKey, positionShortKey, type PositionCode } from '@/lib/positions'
 import { cn } from '@/lib/utils'
 import { countryName } from '@/lib/countries'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { Player } from '@/services/types'
 
 const playerHref = (player: Player) => `/${player.leagueId}/player/${player.id}`
 
-function Avatar({ player, size }: { player: Player; size: number }) {
-  return (
-    <AssetImage
-      src={player.photo}
-      fallbackSrc={[...getPlayerPhotoSources(player), createPlayerAvatar(initialsFromName(player.name))]}
-      alt=""
-      width={size}
-      height={size}
-      style={{ width: size, height: size }}
-      className="shrink-0 rounded-full bg-muted object-cover"
-      loading="lazy"
-    />
-  )
-}
-
-const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
+const MobileRow = memo(function MobileRow({ player, color }: { player: Player; color?: string }) {
   const { t, locale } = useLocale()
   return (
     <li>
@@ -50,7 +33,7 @@ const MobileRow = memo(function MobileRow({ player }: { player: Player }) {
         to={playerHref(player)}
         className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Avatar player={player} size={40} />
+        <PlayerPhoto player={player} color={color} size={40} className="rounded-full" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{player.name}</span>
           <span className="block truncate text-xs text-muted-foreground">
@@ -83,7 +66,8 @@ const MOBILE_SORTS = [
   ['assists', 'sortAssists'],
 ] as const
 
-export function SquadTable({ players }: { players: Player[] }) {
+/** `color` is the club's, for avatars of players without a photo. */
+export function SquadTable({ players, color }: { players: Player[]; color?: string }) {
   const { t, locale } = useLocale()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const searchId = useId()
@@ -105,7 +89,7 @@ export function SquadTable({ players }: { players: Player[] }) {
             to={playerHref(row.original)}
             className="flex min-w-0 items-center gap-2 font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
           >
-            <Avatar player={row.original} size={32} />
+            <PlayerPhoto player={row.original} color={color} size={32} className="rounded-full" />
             <span className="truncate">{row.original.name}</span>
           </Link>
         ),
@@ -119,7 +103,7 @@ export function SquadTable({ players }: { players: Player[] }) {
       { id: 'starts', accessorFn: (player) => player.stats.starts, header: t('startsLabel'), sortDescFirst: true },
       { id: 'nationality', accessorFn: (player) => countryName(player.nationality, locale), header: t('colNation') },
     ],
-    [locale, t],
+    [color, locale, t],
   )
 
   const table = useReactTable({
@@ -229,7 +213,7 @@ export function SquadTable({ players }: { players: Player[] }) {
       ) : (
         <ul className="-mx-1 divide-y divide-border/50" aria-label={t('squadTableCaption')}>
           {rows.map((row) => (
-            <MobileRow key={row.original.id} player={row.original} />
+            <MobileRow key={row.original.id} player={row.original} color={color} />
           ))}
         </ul>
       )}

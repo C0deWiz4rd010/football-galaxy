@@ -13,7 +13,6 @@ vi.mock('@/services/footballData', () => ({
   getTeam: vi.fn(async () => makeTeam(0)),
   getLeagueSummary: vi.fn(async () => makeLeagueSummary()),
   getMatches: vi.fn(async () => []),
-  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
   forgetLeague: vi.fn(),
 }))
 vi.mock('@/services/espn/scores', () => ({ getDayScores: vi.fn(async () => ({ matches: [], fetchedAt: Date.now(), servedStale: false })), getLatestScores: vi.fn() }))

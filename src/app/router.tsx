@@ -31,7 +31,6 @@ import { routeMeta } from './routeMeta'
 import { prefetchRoute, routeModules } from './routeModules'
 
 const ComparePage = lazyWithReload(routeModules.compare)
-const CoachDetailPage = lazyWithReload(routeModules.coach)
 const MatchDetailPage = lazyWithReload(routeModules.match)
 const LeagueDashboardPage = lazyWithReload(routeModules.league)
 const CupPage = lazyWithReload(routeModules.cup)
@@ -229,8 +228,9 @@ export const router = createBrowserRouter([
         element: <TeamDetailPage />,
       },
       {
+        // The coach page is gone (no free source is current): old links lead to the club.
         path: ':leagueId/team/:teamId/coach',
-        element: <CoachDetailPage />,
+        element: <Navigate to=".." relative="path" replace />,
       },
       {
         path: ':leagueId/match/:matchId',

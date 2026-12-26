@@ -114,7 +114,7 @@ export function WorldCupGroupsPreview({ grouped }: { grouped: Record<string, Wor
         </Link>
       </div>
       {groups.length ? (
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {groups.map(([group, rows]) => (
             <div key={group} className="surface-soft rounded-md p-2.5">
               <div className="mb-2 flex items-center justify-between">

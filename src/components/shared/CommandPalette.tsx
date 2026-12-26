@@ -6,6 +6,7 @@ import { Loader2, Trash2 } from 'lucide-react'
 import { AssetImage } from '@/components/shared/AssetImage'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLocale } from '@/contexts/LocaleContext'
 import { MIN_SEARCH_LENGTH, useFootballSearch } from '@/hooks/queries/search'
 import { useFavorites } from '@/hooks/useFavorites'
@@ -14,26 +15,25 @@ import { cups } from '@/lib/competitions'
 import { getLeague, leagueCountryKey, leagues } from '@/lib/leagues'
 import { addRecentPick, clearRecentPicks, readRecentPicks, type RecentPick } from '@/lib/recentSearches'
 import { exploreNav, toolsNav, worldCupNav } from '@/app/navigation'
-import { cn } from '@/lib/utils'
-import { createPlayerAvatar, createTeamCrest, initialsFromName } from '@/lib/visualAssets'
+import { createTeamCrest, initialsFromName } from '@/lib/visualAssets'
 
 const pathOf = (pick: RecentPick) => (pick.kind === 'league' ? `/${pick.leagueId}` : `/${pick.leagueId}/${pick.kind}/${pick.id}`)
 
 /** One club, player or league. `value` must be unique in the whole list, so each group adds its own prefix. */
 function PickItem({ value, pick, detail, onSelect }: { value: string; pick: RecentPick; detail: string; onSelect: () => void }) {
   const league = getLeague(pick.leagueId)
-  const isPlayer = pick.kind === 'player'
-  const fallback = isPlayer
-    ? createPlayerAvatar(initialsFromName(pick.name), league.color)
-    : createTeamCrest(pick.kind === 'league' ? league.abbreviation : initialsFromName(pick.name), league.color, '#f4f4f5', 0)
   return (
     <CommandItem value={value} onSelect={onSelect}>
-      <AssetImage
-        src={pick.kind === 'league' ? league.logo : (pick.image ?? '')}
-        fallbackSrc={fallback}
-        alt=""
-        className={cn('mr-2 h-6 w-6 shrink-0', isPlayer ? 'rounded-full object-cover' : 'object-contain')}
-      />
+      {pick.kind === 'player' ? (
+        <PlayerPhoto player={{ id: pick.id, leagueId: pick.leagueId, name: pick.name, photo: pick.image }} color={league.color} size={24} className="mr-2 rounded-full" />
+      ) : (
+        <AssetImage
+          src={pick.kind === 'league' ? league.logo : (pick.image ?? '')}
+          fallbackSrc={createTeamCrest(pick.kind === 'league' ? league.abbreviation : initialsFromName(pick.name), league.color, '#f4f4f5', 0)}
+          alt=""
+          className="mr-2 h-6 w-6 shrink-0 object-contain"
+        />
+      )}
       <span className="truncate">{pick.name}</span>
       <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{detail}</span>
     </CommandItem>

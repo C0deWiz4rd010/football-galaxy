@@ -27,7 +27,6 @@ export function makePlayer(overrides: Omit<Partial<Player>, 'stats'> & { stats?:
     position: 'FW',
     nationality: 'Norway',
     flag: '',
-    photo: '',
     ...rest,
     stats: {
       appearances: 10,
@@ -49,7 +48,6 @@ export function makePlayerRef(index: number, team: Team): PlayerRef {
     teamId: team.id,
     leagueId: team.leagueId,
     name: `Leader ${index + 1}`,
-    photo: '',
     appearances: 6,
     goals: 8 - index,
     assists: 3 + index,

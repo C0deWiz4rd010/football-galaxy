@@ -1,4 +1,5 @@
 /** Maps ESPN clubs and events to the app's types: the only place that reads a match status or score. */
+import clubColors from '@/data/clubColors.json'
 import { clubNameOverride } from '@/lib/clubNames'
 import { getCompetition, isCupId } from '@/lib/competitions'
 import { isLeagueId, leagues } from '@/lib/leagues'
@@ -17,6 +18,9 @@ export function leagueConfig(leagueId: LeagueId) {
 const hexColor = (color: string | undefined, fallback?: string) =>
   color ? (color.startsWith('#') ? color : `#${color}`) : fallback
 
+/** The table names no colours; scripts/update-season-data.mjs collects them for the five leagues. */
+const knownColors: Partial<Record<string, string[]>> = clubColors
+
 /** `color` is the competition's, for clubs without own colours. */
 export function mapClub(raw: EspnTeam, color: string, index = 0): Club | null {
   if (!raw.id) return null
@@ -33,8 +37,8 @@ export function mapClub(raw: EspnTeam, color: string, index = 0): Club | null {
     shortName,
     crest: crestSources[0] ?? createTeamCrest(shortName, color, '#f4f4f5', index),
     crestSources,
-    primaryColor: hexColor(raw.color, color),
-    secondaryColor: hexColor(raw.alternateColor, '#0f172a'),
+    primaryColor: hexColor(raw.color ?? knownColors[raw.id]?.[0], color),
+    secondaryColor: hexColor(raw.alternateColor ?? knownColors[raw.id]?.[1], '#0f172a'),
   }
 }
 

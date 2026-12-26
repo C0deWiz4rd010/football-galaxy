@@ -19,6 +19,16 @@ import { competitionSchema, teamSchema } from './schemas'
 const str = z.string().optional()
 const flag = z.boolean().optional()
 
+/** Between the line-ups and kick-off ESPN sends `{ didSub: false }`, during and after the match a plain boolean. */
+const subSchema = z.union([z.boolean(), z.object({ didSub: flag }).transform(({ didSub }) => didSub ?? false)]).optional()
+
+/** An unreadable part counts as missing, so one odd field never takes the whole match page down. */
+const part = <T extends z.ZodType>(name: string, schema: T) =>
+  schema.optional().catch(({ error }) => {
+    console.warn(`[data] match summary: "${name}" is unreadable`, error)
+    return undefined
+  })
+
 const participantSchema = z.object({ athlete: z.object({ id: str, displayName: str }).optional() })
 
 /** The header names players as `participants`, the scoreboard as `athletesInvolved`. */
@@ -45,8 +55,8 @@ const rosterSchema = z.object({
         jersey: str,
         athlete: z.object({ id: str, displayName: str, lastName: str, shortName: str }).optional(),
         position: z.object({ abbreviation: str }).optional(),
-        subbedIn: flag,
-        subbedOut: flag,
+        subbedIn: subSchema,
+        subbedOut: subSchema,
       }),
     )
     .optional(),
@@ -73,20 +83,22 @@ export const summaryResponseSchema = z.object({
       .array(competitionSchema.extend({ date: str, details: z.array(headerDetailSchema).optional() }))
       .optional(),
   }),
-  gameInfo: z
-    .object({
+  gameInfo: part(
+    'gameInfo',
+    z.object({
       venue: z.object({ fullName: str, address: z.object({ city: str }).optional() }).optional(),
       attendance: z.number().optional(),
-    })
-    .optional(),
-  keyEvents: z.array(keyEventSchema).optional(),
-  rosters: z.array(rosterSchema).optional(),
-  boxscore: z
-    .object({
+    }),
+  ),
+  keyEvents: part('keyEvents', z.array(keyEventSchema)),
+  rosters: part('rosters', z.array(rosterSchema)),
+  boxscore: part(
+    'boxscore',
+    z.object({
       teams: z.array(z.object({ homeAway: str, statistics: z.array(z.object({ name: str, displayValue: str })).optional() })).optional(),
-    })
-    .optional(),
-  seasonseries: z.array(z.object({ events: z.array(meetingSchema).optional() })).optional(),
+    }),
+  ),
+  seasonseries: part('seasonseries', z.array(z.object({ events: z.array(meetingSchema).optional() }))),
 })
 type EspnSummary = z.infer<typeof summaryResponseSchema>
 
@@ -106,7 +118,7 @@ function timelineKind(event: EspnKeyEvent, hasExtraTime: boolean): TimelineKind 
   return undefined
 }
 
-function mapTimeline(events: EspnKeyEvent[] | undefined, matchId: string, awayTeamId: string): TimelineEvent[] {
+export function mapTimeline(events: EspnKeyEvent[] | undefined, matchId: string, awayTeamId: string): TimelineEvent[] {
   const hasExtraTime = Boolean(events?.some((event) => event.type?.type === 'start-extra-time'))
   return (events ?? []).flatMap((event, index) => {
     const kind = timelineKind(event, hasExtraTime)
@@ -141,7 +153,7 @@ function toMatchEvents(timeline: TimelineEvent[]): MatchEvent[] {
   )
 }
 
-function mapLineup(raw: EspnRoster | undefined): Lineup | undefined {
+export function mapLineup(raw: EspnRoster | undefined): Lineup | undefined {
   const players = (raw?.roster ?? []).flatMap((entry): LineupPlayer[] => {
     const { athlete } = entry
     if (!athlete?.id || !athlete.displayName) return []
@@ -175,7 +187,7 @@ const STAT_NAMES: Record<MatchStatName, string> = {
   saves: 'saves',
 }
 
-function mapStats(boxscore: EspnSummary['boxscore']): MatchStats | undefined {
+export function mapStats(boxscore: EspnSummary['boxscore']): MatchStats | undefined {
   const valuesOf = (side: string) => {
     const statistics = boxscore?.teams?.find((team) => team.homeAway === side)?.statistics ?? []
     return new Map(statistics.map((stat) => [stat.name, stat.displayValue?.trim() ? Number(stat.displayValue) : Number.NaN]))

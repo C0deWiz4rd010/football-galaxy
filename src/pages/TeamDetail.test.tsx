@@ -12,7 +12,6 @@ vi.mock('@/services/footballData', () => ({
   getTeam: vi.fn(),
   getSquad: vi.fn(async () => ({ teamId: '1', players: [] })),
   getLeagueSummary: vi.fn(async () => ({ standings: [] })),
-  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
   forgetLeague: vi.fn(),
   getMatches: vi.fn(async () => []),
   formFromMatches: () => [],

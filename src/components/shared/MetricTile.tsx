@@ -33,7 +33,7 @@ export function MetricTile({
     >
       <div className="flex min-w-0 items-center gap-1.5">
         {icon ? <span className="shrink-0 [&_svg]:h-3.5 [&_svg]:w-3.5" aria-hidden>{icon}</span> : null}
-        <p className={cn('truncate text-2xs uppercase tracking-eyebrow', subtle)}>{label}</p>
+        <p className={cn('truncate text-2xs uppercase tracking-tight sm:tracking-eyebrow', subtle)}>{label}</p>
       </div>
       <p className="mt-1 font-mono text-2xl font-bold leading-none tabular-nums">{value}</p>
       {helper ? <p className={cn('mt-1 text-xs', subtle)}>{helper}</p> : null}

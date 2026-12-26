@@ -50,7 +50,7 @@ function StatRow({ name, home, away }: { name: MatchStatName; home: number; away
   )
 }
 
-export function MatchStatistics({ match, stats }: { match: Match; stats?: MatchStats }) {
+export function MatchStatistics({ match, stats }: { match: Pick<Match, 'homeTeam' | 'awayTeam' | 'status'>; stats?: MatchStats }) {
   const { t } = useLocale()
   const names = (Object.keys(LABEL) as MatchStatName[]).filter((name) => stats?.[name])
   if (!stats || !names.length) {

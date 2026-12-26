@@ -5,18 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:all": "concurrently -k -n vite,proxy -c cyan,magenta \"npm:dev\" \"npm:proxy:dev\"",
+    "dev:all": "concurrently -k -n vite,proxy -c cyan,magenta \"vite --mode proxy\" \"npm:proxy:dev\"",
     "build": "tsc -b && vite build",
     "build:hostinger": "tsc -b && node scripts/build-hostinger.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "proxy:dev": "node --env-file=.env ./proxy/football-data-proxy.mjs",
+    "proxy:dev": "node ./proxy/live-proxy.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:proxy": "node scripts/test-proxy.mjs",
     "test:proxy:php": "node scripts/test-proxy.mjs --php",
     "typecheck": "tsc -b",
+    "update:season": "node scripts/update-season-data.mjs",
+    "update:photos": "node scripts/update-player-photos.mjs",
     "verify:data": "node scripts/verify-live-data.mjs"
   },
   "dependencies": {

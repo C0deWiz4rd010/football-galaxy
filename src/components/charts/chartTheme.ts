@@ -2,7 +2,7 @@
  * Shared Recharts styling. Every colour is a CSS custom property, so charts
  * follow the active palette and light/dark mode without re-rendering.
  */
-import type { CSSProperties } from 'react'
+import { createElement } from 'react'
 
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
@@ -20,32 +20,20 @@ export const chartColors = {
   surface: 'hsl(var(--card))',
 } as const
 
-/** Categorical order for pies and multi-series charts. */
-export const chartPalette = [chartColors.primary, chartColors.secondary, chartColors.warning, chartColors.positive, chartColors.muted]
-
-/** One line per club: a slot belongs to a club as long as it is shown. */
+/** Categorical order for lines and pies, told apart in both modes. One line per club: a slot belongs to a club as long as it is shown. */
 export const clubLines = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'] as const
 
 export const axisTick = { fill: chartColors.muted, fontSize: 12 } as const
 
-export const legendStyle: CSSProperties = { fontSize: 12, color: chartColors.muted }
+/** Spread onto `<Tooltip>`, next to `content={<ChartTooltip />}`. */
+export const tooltipProps = { cursor: { fill: 'hsl(var(--muted) / 0.5)' } } as const
 
-const tooltipContentStyle: CSSProperties = {
-  background: 'hsl(var(--popover))',
-  border: '1px solid hsl(var(--border))',
-  borderRadius: 12,
-  boxShadow: 'var(--fg-elevation-3)',
-  color: 'hsl(var(--popover-foreground))',
-  fontSize: 12,
-  padding: '8px 10px',
-}
-
-/** Spread onto `<Tooltip>`. */
-export const tooltipProps = {
-  contentStyle: tooltipContentStyle,
-  labelStyle: { color: 'hsl(var(--popover-foreground))', fontWeight: 600, marginBottom: 2 },
-  itemStyle: { padding: 0 },
-  cursor: { fill: 'hsl(var(--muted) / 0.5)' },
+/** Spread onto `<Legend>`. The dot carries the colour, the name stays readable text. */
+export const legendProps = {
+  wrapperStyle: { fontSize: 12 },
+  iconType: 'circle',
+  iconSize: 8,
+  formatter: (name: string) => createElement('span', { style: { color: chartColors.muted } }, name),
 } as const
 
 /** Recharts draws its own animations; honour the OS "reduce motion" setting. */

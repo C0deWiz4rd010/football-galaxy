@@ -1,14 +1,12 @@
 # Deploy auf Hostinger (Shared Hosting)
 
 Die App ist ein statisches Frontend. Daten laufen über einen kleinen PHP-Proxy auf derselben Domain
-(`/api/live.php`), der den football-data.org-Schlüssel serverseitig hält, das gemeinsame Rate-Limit
-einhält und Antworten zwischenspeichert. Spezifikation: [`proxy/SPEC.md`](../proxy/SPEC.md).
+(`/api/live.php`), der Antworten für alle Besucher zwischenspeichert. Ein API-Schlüssel ist nicht nötig. Spezifikation: [`proxy/SPEC.md`](../proxy/SPEC.md).
 
 ## Voraussetzungen
 
 - Hostinger-Webhosting mit **PHP 8.1 oder neuer** und der Erweiterung **curl** (Standard bei Hostinger).
 - Domain mit SSL (Hostinger stellt es kostenlos aus); die `.htaccess` leitet auf HTTPS um.
-- Ein kostenloser football-data.org-Schlüssel.
 
 ## 1. Paket bauen
 
@@ -31,17 +29,16 @@ Ergebnis: `dist-hostinger/` mit `index.html`, `assets/`, `.htaccess` und `api/` 
    (`.htaccess`) mit hochladen.
 3. Alte Dateien aus `public_html/assets/` vorher löschen oder nach dem Upload aufräumen (die Namen enthalten Hashes).
 
-## 3. Schlüssel hinterlegen (außerhalb des Webroots)
+## 3. Einstellungen (optional)
 
-1. [`deploy/football-galaxy-config.sample.php`](../deploy/football-galaxy-config.sample.php) kopieren als
-   `football-galaxy-config.php` **ins Home-Verzeichnis neben `public_html`** (nicht hinein):
+Der Proxy läuft ohne Konfiguration. Nur für eine andere Origin oder ein eigenes Cache-Verzeichnis
+[`deploy/football-galaxy-config.sample.php`](../deploy/football-galaxy-config.sample.php) kopieren als
+`football-galaxy-config.php` **ins Home-Verzeichnis neben `public_html`** (nicht hinein):
 
-   ```
-   /home/<user>/football-galaxy-config.php
-   /home/<user>/public_html/api/live.php
-   ```
-
-2. `FOOTBALL_DATA_API_KEY` eintragen. Fertig — der Proxy liest die Datei bei jeder Anfrage.
+```
+/home/<user>/football-galaxy-config.php
+/home/<user>/public_html/api/live.php
+```
 
 Fallback, falls das Home-Verzeichnis nicht beschreibbar ist: `public_html/api/config.php` (wird von
 `api/.htaccess` gesperrt).
@@ -61,8 +58,8 @@ Der Cache liegt in `public_html/api/cache/` (gesperrt). Er darf jederzeit gelös
 
 ## Hinweise
 
-- **Rate-Limits:** pro Besucher-IP 240 Anfragen/Minute; football-data.org insgesamt 10/Minute. Ist das Budget
-  erschöpft, liefert der Proxy die gespeicherte Kopie (die App zeigt dann „Gespeicherter Stand“).
+- **Rate-Limit:** pro Besucher-IP 240 Anfragen/Minute. Fällt eine Quelle aus, liefert der Proxy die
+  gespeicherte Kopie (die App zeigt dann „Gespeicherter Stand“).
 - **Andere Origin** (z. B. GitHub Pages ruft den Hostinger-Proxy auf): `ALLOWED_ORIGINS` in der Config-Datei
   setzen, z. B. `https://c0dewiz4rd010.github.io`.
 - **CSP:** Der Build trägt den Hash des Inline-Theme-Skripts in die `.htaccess` ein. Wer `index.html` von Hand

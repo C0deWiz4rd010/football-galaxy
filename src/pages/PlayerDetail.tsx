@@ -127,13 +127,13 @@ export default function PlayerDetail() {
           <Freshness fetchedAt={player.fetchedAt} source="ESPN" isFetching={isFetching} onRefresh={refresh} className="mt-3" />
         </StaggerGridItem>
 
-        <StaggerGridItem className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
+        <StaggerGridItem className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
           <div className="space-y-4">
             <StatBar player={player} standing={teamStanding} log={log.data?.matches} />
             <PlayerMatchLog player={player} clubName={team?.name ?? ''} log={log} />
             {/* The radar ranks goals and assists, which says nothing about a goalkeeper. */}
             {player.position === 'GK' ? null : (
-              <div className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
                 <PlayerRadarChart player={player} pool={leaderPool} />
                 <PerformanceChart player={player} />
               </div>

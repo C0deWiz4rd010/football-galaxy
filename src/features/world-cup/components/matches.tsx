@@ -165,7 +165,7 @@ export function WorldCupMatchFilters({
           ))}
         </div>
       </div>
-      <div className="grid gap-2 lg:grid-cols-[minmax(220px,1.2fr)_repeat(3,minmax(130px,1fr))]">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(220px,1.2fr)_repeat(3,minmax(130px,1fr))]">
         <label className="flex min-h-11 items-center gap-2 rounded-md border border-border/70 bg-background/40 px-3 text-sm focus-within:ring-2 focus-within:ring-ring">
           <Search className="size-4 text-muted-foreground" aria-hidden />
           <span className="sr-only">{t('wcSearchMatches')}</span>
@@ -190,7 +190,7 @@ export function WorldCupMatchFilters({
           onChange={(stage) => onChange({ ...filters, stage: stage as WorldCupFilterState['stage'] })}
         />
       </div>
-      <div className="mt-2 grid gap-2 lg:grid-cols-[minmax(160px,1fr)_auto]">
+      <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-[minmax(160px,1fr)_auto]">
         <SelectFilter
           label={t('team')}
           value={filters.teamId}
@@ -238,9 +238,9 @@ function SelectFilter({
 export function TeamScore({ align, team }: { align: 'left' | 'right'; team: WorldCupTeam }) {
   const wc = useWorldCupLabels()
   return (
-    <div className={cn('flex items-center gap-3', align === 'right' && 'md:flex-row-reverse md:text-right')}>
+    <div className={cn('flex min-w-0 flex-col items-center gap-2 text-center md:flex-row md:gap-3 md:text-left', align === 'right' && 'md:flex-row-reverse md:text-right')}>
       <TeamFlag team={team} className="h-12 w-16" />
-      <p className="min-w-0 truncate text-lg font-semibold">{wc.team(team)}</p>
+      <p className="w-full min-w-0 hyphens-auto break-words text-base font-semibold leading-tight md:w-auto md:text-lg">{wc.team(team)}</p>
     </div>
   )
 }
@@ -275,7 +275,7 @@ export function MatchMetaGrid({ fixture }: { fixture: WorldCupFixture }) {
   const { t } = useLocale()
   const wc = useWorldCupLabels()
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <SignalCard icon={<CalendarDays className="size-4" />} label={t('wcKickoff')} value={formatDateTime(fixture.utcDate)} tone="text-info-fg" />
       <SignalCard icon={<MapPin className="size-4" />} label={t('wcVenue')} value={fixture.venue ?? t('notAnnounced')} tone="text-warning-fg" />
       <SignalCard icon={<Shield className="size-4" />} label={t('wcReferee')} value={fixture.referee ?? t('notAnnounced')} tone="text-violet-700 dark:text-violet-300" />

@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-import { axisTick, chartColors, legendStyle, tooltipProps, useChartMotion } from '@/components/charts/chartTheme'
+import { ChartTooltip } from '@/components/charts/ChartTooltip'
+import { axisTick, chartColors, legendProps, tooltipProps, useChartMotion } from '@/components/charts/chartTheme'
 import { ProfileRadar } from '@/components/charts/ProfileRadar'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { type MessageKey, useLocale } from '@/contexts/LocaleContext'
@@ -114,12 +115,12 @@ export function TeamMatchGoalsChart({ matches, team, limit = 10 }: { matches: Ma
 
   return (
     <ResponsiveContainer width="100%" height={260}>
-      <BarChart data={data} margin={{ left: -20, right: 8 }}>
+      <BarChart data={data} margin={{ top: 10, left: -20, right: 8 }}>
         <CartesianGrid vertical={false} stroke={chartColors.grid} />
         <XAxis dataKey="label" tick={axisTick} interval={0} angle={-30} textAnchor="end" height={48} />
         <YAxis allowDecimals={false} tick={axisTick} />
-        <Tooltip {...tooltipProps} />
-        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
+        <Tooltip {...tooltipProps} content={<ChartTooltip />} />
+        <Legend {...legendProps} />
         <Bar {...chartMotion} name={t('goalsScored')} dataKey="scored" fill={chartColors.primary} radius={[4, 4, 0, 0]} />
         <Bar {...chartMotion} name={t('goalsConceded')} dataKey="conceded" fill={chartColors.negative} radius={[4, 4, 0, 0]} />
       </BarChart>
@@ -156,14 +157,14 @@ export function TeamPointsTrendChart({ matches, team }: { matches: Match[]; team
 
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <LineChart data={data} margin={{ left: -20, right: 8 }}>
+      <LineChart data={data} margin={{ top: 10, left: -20, right: 8 }}>
         <CartesianGrid vertical={false} stroke={chartColors.grid} />
         <XAxis dataKey="game" tick={axisTick} />
         <YAxis allowDecimals={false} tick={axisTick} />
-        <Tooltip {...tooltipProps} cursor={{ stroke: chartColors.grid }} labelFormatter={(game) => t('matchNumber', { number: String(game) })} />
-        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
-        <Line {...chartMotion} name={t('cumulativePoints')} type="monotone" dataKey="points" stroke={chartColors.primary} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
-        <Line {...chartMotion} name={t('cumulativeGoals')} type="monotone" dataKey="goals" stroke={chartColors.secondary} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+        <Tooltip {...tooltipProps} content={<ChartTooltip />} cursor={{ stroke: chartColors.grid }} labelFormatter={(game) => t('matchNumber', { number: String(game) })} />
+        <Legend {...legendProps} />
+        <Line {...chartMotion} name={t('cumulativePoints')} type="linear" dataKey="points" stroke={chartColors.primary} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+        <Line {...chartMotion} name={t('cumulativeGoals')} type="linear" dataKey="goals" stroke={chartColors.secondary} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
       </LineChart>
     </ResponsiveContainer>
   )

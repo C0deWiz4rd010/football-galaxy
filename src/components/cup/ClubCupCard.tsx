@@ -60,7 +60,7 @@ export function ClubCupCard({ european: { cup, standing, matches, isError, refet
         </div>
       </div>
       {matches ? (
-        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
           <DatedMatches title={t('nextMatches')} matches={upcoming.slice(0, 3)} />
           <DatedMatches title={t('tabResults')} matches={results.slice(0, 5)} />
         </div>

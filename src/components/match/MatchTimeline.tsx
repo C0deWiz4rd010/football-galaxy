@@ -11,6 +11,8 @@ import { withRunningScore, type ScoredEvent } from '@/lib/timeline'
 import { cn } from '@/lib/utils'
 import type { Club, Match, PersonRef, TimelineEvent, TimelineKind } from '@/services/types'
 
+type Sides = Pick<Match, 'homeTeam' | 'awayTeam' | 'homeScore' | 'awayScore'>
+
 const KIND: Record<TimelineKind, MessageKey> = {
   kickoff: 'eventKickoff',
   goal: 'eventGoal',
@@ -61,7 +63,7 @@ function EventText({ event, club }: { event: TimelineEvent; club: Club }) {
   )
 }
 
-function EventRow({ item: { event, score }, match, isNew }: { item: ScoredEvent; match: Match; isNew: boolean }) {
+function EventRow({ item: { event, score }, match, isNew }: { item: ScoredEvent; match: Sides; isNew: boolean }) {
   const { t } = useLocale()
   if (!event.side) {
     return (
@@ -92,7 +94,7 @@ function EventRow({ item: { event, score }, match, isNew }: { item: ScoredEvent;
 }
 
 /** The course of the match, latest first; events that arrive while the page is open slide in. */
-export function MatchTimeline({ match, timeline }: { match: Match; timeline: TimelineEvent[] }) {
+export function MatchTimeline({ match, timeline }: { match: Sides; timeline: TimelineEvent[] }) {
   const { t } = useLocale()
   const [known] = useState<ReadonlySet<string>>(() => new Set(timeline.map((event) => event.id)))
   const items = withRunningScore(timeline, match).reverse()

@@ -2,7 +2,7 @@
  * Primary league data provider, built on ESPN's keyless soccer API.
  *
  * Request budget per view (all through the shared fetch client + proxy cache):
- * - league dashboard: teams, standings, scoreboard, stat leaders → 4 calls
+ * - league dashboard: standings (with the clubs), scoreboard, stat leaders → 3 calls
  *   (previously ~45: every roster plus image lookups);
  * - season results / form: the league scoreboard once per season month (12
  *   calls, previously two schedules for each of the 20 clubs = 40), loaded
@@ -17,7 +17,6 @@ import { zoneFromNote } from '@/lib/tableZones'
 import { LiveHttpError, fetchedAtOf, fetchLiveJson, wasServedStale } from '@/services/net/liveClient'
 import { createPromiseCache } from '@/services/net/promiseCache'
 import { emptyTeamMetaIndex, findTeamMeta, getTeamMetaIndex } from '@/services/thesportsdb/teams'
-import { withWikidataPortrait } from '@/services/wikidata'
 
 import { NotFoundError } from '../errors'
 import type { Assist, FormResult, LeagueId, LeaguePlayer, LeagueSummary, LeagueSummaryPart, Match, Player, Scorer, Squad, Standing, Team } from '../types'
@@ -30,7 +29,6 @@ import {
   rosterResponseSchema,
   standingsResponseSchema,
   statisticsResponseSchema,
-  teamsResponseSchema,
   type EspnStandingEntry,
 } from './schemas'
 import { COMMON, SITE, espnSlugByLeague, leagueCoreUrls } from './endpoints'
@@ -98,38 +96,25 @@ function mapStanding(entry: EspnStandingEntry, team: Team, leagueId: LeagueId, i
 async function loadCore(leagueId: LeagueId): Promise<LeagueCore> {
   return coreCache.get(leagueId, async () => {
     const slug = espnSlugByLeague[leagueId]
-    // Stadium and coach (TheSportsDB, football-data.org) are only shown on team
-    // pages, so getTeam adds them there; the table never waits for them.
+    // Stadium and capacity (TheSportsDB) are only shown on team pages, so
+    // getTeam adds them there; the table never waits for them.
     const urls = leagueCoreUrls(slug)
-    const [teamsRaw, standingsRaw, scoreboardRaw, statisticsRaw] = await Promise.all([
-      fetchLiveJson<unknown>(urls.teams),
+    const [standingsRaw, scoreboardRaw, statisticsRaw] = await Promise.all([
       fetchLiveJson<unknown>(urls.standings),
       fetchLiveJson<unknown>(urls.scoreboard).catch(() => FAILED),
       fetchLiveJson<unknown>(urls.statistics).catch(() => FAILED),
     ])
 
-    const teamRows = teamsResponseSchema.parse(teamsRaw).sports?.[0]?.leagues?.[0]?.teams ?? []
-    const teams = teamRows
-      .map((row, index) =>
-        row.team ? mapTeam(row.team, leagueId, index) : null,
-      )
-      .filter((team): team is Team => Boolean(team))
-    const teamsById = new Map(teams.map((team) => [team.id, team]))
-
     const entries = standingsResponseSchema.parse(standingsRaw).children?.[0]?.standings?.entries ?? []
     const standings = entries
       .map((entry, index) => {
-        const team =
-          teamsById.get(entry.team?.id ?? '') ??
-          (entry.team ? mapTeam(entry.team, leagueId, index) : null)
+        const team = entry.team ? mapTeam(entry.team, leagueId, index) : null
         return team ? mapStanding(entry, team, leagueId, index) : null
       })
       .filter((standing): standing is Standing => Boolean(standing))
       .sort((a, b) => a.position - b.position)
     if (!standings.length) throw new Error(`ESPN returned no standings for ${leagueId}.`)
-    for (const standing of standings) {
-      if (!teamsById.has(standing.team.id)) teamsById.set(standing.team.id, standing.team)
-    }
+    const teamsById = new Map(standings.map(({ team }) => [team.id, team]))
 
     const scoreboard = eventsResponseSchema.safeParse(scoreboardRaw)
     const fixtures = (scoreboard.data?.events ?? [])
@@ -313,7 +298,6 @@ export async function getTeam(leagueId: LeagueId, teamId: string | undefined): P
   return {
     ...team,
     theSportsDbId: team.theSportsDbId ?? meta.theSportsDbId,
-    manager: team.manager ?? meta.manager,
     stadium: team.stadium ?? meta.stadium,
     capacity: team.capacity ?? meta.capacity,
     crestSources: meta.badge && !team.crestSources?.includes(meta.badge) ? [...(team.crestSources ?? []), meta.badge] : team.crestSources,
@@ -369,5 +353,5 @@ export async function getPlayer(leagueId: LeagueId, playerId: string | undefined
   const squad = await loadRoster(team)
   const player = squad.players.find((item) => item.id === playerId)
   if (!player) throw new NotFoundError(`Player "${playerId}" is not in the ${team.name} squad.`)
-  return { ...(await withWikidataPortrait(player)), fetchedAt: squad.fetchedAt }
+  return { ...player, fetchedAt: squad.fetchedAt }
 }

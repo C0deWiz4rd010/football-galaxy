@@ -44,7 +44,7 @@ export function Freshness({ fetchedAt, source, servedStale, liveLabel, isFetchin
         : t('freshAsOf', { time: formatDateTime(new Date(at).toISOString()) })
   return (
     <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground', className)}>
-      <DataSourceBadge freshness={!online || servedStale ? 'offline' : current ? 'live' : 'official'} label={label} />
+      <DataSourceBadge freshness={!online || servedStale ? 'offline' : current ? 'live' : 'archive'} label={label} />
       <span>
         {t('updated')} {formatRelativeTime(at, now)}
         {source ? ` · ${source}` : null}

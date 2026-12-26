@@ -3,7 +3,12 @@
  * build writes the league core URLs into index.html, which starts those
  * requests while the JavaScript is still loading (see `preloadPageData`).
  */
-export const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
+/**
+ * Not `site.api.espn.com`: it serves the same data but does not allow browsers
+ * on other sites to read it (no CORS header). This host does, except for the
+ * club list `/teams`, so clubs come from the table.
+ */
+export const SITE = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer'
 export const WEB = 'https://site.web.api.espn.com/apis/v2/sports/soccer'
 export const COMMON = 'https://site.web.api.espn.com/apis/common/v3/sports/soccer'
 
@@ -24,10 +29,9 @@ export const espnSlugByCompetition = {
   'conference-league': 'uefa.europa.conf',
 } as const
 
-/** The four calls behind a league dashboard, in the order the loader awaits them. */
+/** The calls behind a league dashboard, in the order the loader awaits them. */
 export function leagueCoreUrls(slug: string) {
   return {
-    teams: `${SITE}/${slug}/teams`,
     standings: `${WEB}/${slug}/standings`,
     scoreboard: `${SITE}/${slug}/scoreboard`,
     statistics: `${SITE}/${slug}/statistics`,

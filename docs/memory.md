@@ -4,6 +4,23 @@ This file tracks implementation steps, decisions, and lessons learned across ses
 
 ---
 
+## Session: 2026-12-26 — Freie Quellen ohne Schlüssel (Plan 21, Phase 9)
+
+- **Host:** Nur `site.web.api.espn.com`, `sports.core.api.espn.com`, OpenLigaDB und TheSportsDB
+  erlauben Abrufe aus dem Browser. `site.api.espn.com` nicht; `curl` zeigt das nicht, erst ein echter Browser.
+  `/teams` ist überall gesperrt.
+- **football-data.org ist entfernt**, ältere Einträge unten sind dazu überholt. WM 2026 kommt von ESPN (`fifa.world`).
+- **Einmal je Saison:** `npm run update:season` (Spieltage, Klubfarben). TheSportsDB erlaubt rund zehn Abrufe je Minute.
+- **Spielerfotos:** ESPN hat nur für rund 4 % der Spieler eins, geratene Adressen geben 404. `npm run update:photos`
+  (nach jedem Transferfenster) sammelt sie über die ESPN-Nummer in Wikidata (P3681) oder Geburtstag plus Name.
+  Anzeige überall über `components/shared/PlayerPhoto.tsx`. Die Wikimedia-APIs drosseln anonyme Abrufe stark,
+  `upload.wikimedia.org` nicht; der Pfad einer Datei folgt aus dem MD5 ihres Namens.
+- **Wappen:** ESPN liefert 500 px; `AssetImage` lädt die kleine Fassung über `/combiner/i` und behält das Original als Ersatz.
+- **ESPN-Trainer sind veraltet** (Löw bei Deutschland, Klopp bei Dortmund): nie anzeigen.
+- **Git Bash verfälscht `VITE_BASE=/football-galaxy/`** zu einem Windows-Pfad. Pages-Builds lokal in PowerShell bauen.
+
+---
+
 ## Session: 2026-10-23 — Plan 20 (data correctness, proxy, Hostinger, i18n, SEO)
 
 Plan: [`docs/plans/20-data-correctness-and-release.md`](plans/20-data-correctness-and-release.md)
@@ -105,7 +122,7 @@ waren vorher committed.
 - ESPN endpoint paths were corrected: `site.api.espn.com/apis/site/v2` for teams/rosters/scoreboards and `site.web.api.espn.com/apis/v2` for standings.
 - `src/services/footballData.ts` now prefers the live ESPN/TheSportsDB service before football-data.org so team IDs stay consistent across list, team, and player pages. *(Stand 2026-10: Kaskade ESPN → football-data.org → OpenLigaDB (nur Bundesliga-Tabelle).)*
 - ESPN roster stats provide appearances, goals, assists, yellow cards, red cards, shots, shots on target, saves, and derived minutes. *(überholt: abgeleitete/geschätzte Minuten werden seit Plan 20 nicht mehr angezeigt.)*
-- Wikimedia Commons is used as a targeted player-photo fallback through Wikidata for visible top/detail players when ESPN does not expose headshots.
+- Wikimedia Commons is used as a targeted player-photo fallback through Wikidata for visible top/detail players when ESPN does not expose headshots. *(überholt: seit 26.12.2026 Fotoliste im Build, siehe oben.)*
 - TheSportsDB mass player-photo lookups were avoided because Cloudflare rate-limited repeated roster enrichment.
 - Generated player avatars remain the final fallback because ESPN does not consistently expose official headshots.
 

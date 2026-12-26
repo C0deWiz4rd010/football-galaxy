@@ -25,10 +25,10 @@ const mockedFetch = vi.mocked(fetchLiveJson)
 const PSG = '160'
 /** Answers like the feed: the table, one month with all knockout matches, a league with one club, the final. */
 const answer = async (url: string) => {
+  if (url.endsWith('fra.1/standings')) return { children: [{ standings: { entries: [{ team: { id: PSG }, stats: [] }] } }] }
+  if (/(eng|esp|ger|ita)\.1\/standings$/.test(url)) return { children: [] }
   if (url.includes('/standings')) return payload.standings
   if (url.includes('/summary')) return finalSummary
-  if (url.endsWith('fra.1/teams')) return { sports: [{ leagues: [{ teams: [{ team: { id: PSG } }] }] }] }
-  if (url.endsWith('/teams')) return { sports: [] }
   if (/dates=\d{6}&/.test(url)) return { events: url.includes('dates=202609') ? payload.knockout : [] }
   if (url.includes('dates=20260530')) return { events: payload.knockout.filter((event) => event.season.slug === 'final') }
   return { events: [] }

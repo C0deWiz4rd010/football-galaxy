@@ -1,34 +1,37 @@
 #!/usr/bin/env node
 /**
- * Cross-checks the app's data sources, read through the local dev proxy (run
- * `npm run proxy:dev` first; it holds the football-data.org key). Needs
+ * Cross-checks the app's data with free sources that need no key. Needs
  * Node 22.18+, which loads the app's TypeScript helpers directly.
  *
  *   node scripts/verify-live-data.mjs [--proxy http://localhost:8787/api/live] [--markdown]
  *
  * Per league:
- * - table arithmetic of ESPN and football-data.org, then both compared club by
- *   club (plus OpenLigaDB for the Bundesliga);
+ * - table arithmetic of ESPN;
  * - ESPN's table against one computed from ESPN's own match results, including
  *   the order (the app's tie-break rules);
  * - goal events against every final score;
- * - results and matchday numbers of both sources, fixture by fixture.
+ * - every match has a matchday in src/data/matchdays;
+ * - an independent source: for the Bundesliga OpenLigaDB's table and all its
+ *   results, for the others the top five of TheSportsDB (the free answer holds
+ *   no more, and rows it has not updated yet are left out).
  * Exit code 1 when anything differs.
  */
+import { readFileSync } from 'node:fs'
+
 import { buildTable } from '../src/lib/buildTable.ts'
 import { pairClubs } from '../src/lib/clubMatching.ts'
 
 const args = process.argv.slice(2)
 const proxyArg = args.indexOf('--proxy')
-const PROXY = proxyArg >= 0 ? args[proxyArg + 1] : 'http://localhost:8787/api/live'
+const PROXY = proxyArg >= 0 ? args[proxyArg + 1] : ''
 const MARKDOWN = args.includes('--markdown')
 
 const LEAGUES = [
-  { id: 'premier-league', name: 'Premier League', espn: 'eng.1', fd: 'PL', teams: 20 },
-  { id: 'la-liga', name: 'La Liga', espn: 'esp.1', fd: 'PD', teams: 20 },
-  { id: 'bundesliga', name: 'Bundesliga', espn: 'ger.1', fd: 'BL1', teams: 18 },
-  { id: 'serie-a', name: 'Serie A', espn: 'ita.1', fd: 'SA', teams: 20 },
-  { id: 'ligue-1', name: 'Ligue 1', espn: 'fra.1', fd: 'FL1', teams: 18 },
+  { id: 'premier-league', name: 'Premier League', espn: 'eng.1', sportsDb: 4328, teams: 20 },
+  { id: 'la-liga', name: 'La Liga', espn: 'esp.1', sportsDb: 4335, teams: 20 },
+  { id: 'bundesliga', name: 'Bundesliga', espn: 'ger.1', teams: 18 },
+  { id: 'serie-a', name: 'Serie A', espn: 'ita.1', sportsDb: 4332, teams: 20 },
+  { id: 'ligue-1', name: 'Ligue 1', espn: 'fra.1', sportsDb: 4334, teams: 18 },
 ]
 
 /** The app's season rule: a new season starts on 1 July. */
@@ -43,8 +46,8 @@ function seasonMonths(startYear) {
   })
 }
 
-async function viaProxy(target) {
-  const response = await fetch(`${PROXY}?target=${encodeURIComponent(target)}`)
+async function getJson(target) {
+  const response = await fetch(PROXY ? `${PROXY}?target=${encodeURIComponent(target)}` : target)
   if (!response.ok) throw new Error(`${response.status} for ${target}`)
   return response.json()
 }
@@ -71,21 +74,15 @@ function espnRows(payload) {
   })
 }
 
-function fdRows(payload) {
-  const table = (payload?.standings ?? []).find((block) => block.type === 'TOTAL')?.table ?? []
-  return table.map((row) => ({
-    id: row.team?.id,
-    names: [row.team?.name, row.team?.shortName].filter(Boolean),
-    label: row.team?.shortName ?? row.team?.name ?? '?',
-    position: row.position,
-    played: row.playedGames,
-    won: row.won,
-    drawn: row.draw,
-    lost: row.lost,
-    goalsFor: row.goalsFor,
-    goalsAgainst: row.goalsAgainst,
-    goalDifference: row.goalDifference,
-    points: row.points,
+function sportsDbRows(payload) {
+  return (payload?.table ?? []).map((row) => ({
+    names: [row.strTeam],
+    label: row.strTeam,
+    position: Number(row.intRank),
+    played: Number(row.intPlayed),
+    goalsFor: Number(row.intGoalsFor),
+    goalDifference: Number(row.intGoalDifference),
+    points: Number(row.intPoints),
   }))
 }
 
@@ -157,59 +154,73 @@ function checkComputed(league, espn, matches) {
   })
 }
 
-function checkFixtures(matches, fdMatches, clubPairs) {
-  const espnId = new Map(clubPairs.map(({ left, right }) => [right.id, left.id]))
-  const byPairing = new Map(fdMatches.map((match) => [`${espnId.get(match.homeTeam.id)}|${espnId.get(match.awayTeam.id)}`, match]))
-  const issues = []
-  let withMatchday = 0
-  for (const match of matches) {
-    const other = byPairing.get(`${match.homeId}|${match.awayId}`)
-    if (!other) {
-      issues.push(`${match.label}: not in football-data`)
-      continue
-    }
-    if (other.matchday) withMatchday += 1
-    const score = other.score?.fullTime
-    if (match.finished && other.status === 'FINISHED' && (score?.home !== match.homeScore || score?.away !== match.awayScore)) {
-      issues.push(`${match.label}: ESPN ${match.homeScore}:${match.awayScore}, football-data ${score?.home}:${score?.away}`)
-    }
+function checkMatchdays(league, season, matches) {
+  const file = JSON.parse(readFileSync(new URL(`../src/data/matchdays/${league.id}.json`, import.meta.url), 'utf8'))
+  if (file.season !== season) return [`matchdays are from ${file.season}: run npm run update:season`]
+  const known = new Set(file.rounds.flat())
+  return matches.filter((match) => !known.has(`${match.homeId}-${match.awayId}`)).map((match) => `${match.label}: no matchday`)
+}
+
+async function checkOpenLiga(espn, matches, season) {
+  const [table, results] = await Promise.all([getJson(`https://api.openligadb.de/getbltable/bl1/${season}`), getJson(`https://api.openligadb.de/getmatchdata/bl1/${season}`)])
+  const { issues, pairs } = compareTables(espn, openLigaRows(table), 'OpenLigaDB', ['played', 'points', 'goalDifference', 'goalsFor'])
+  const espnId = new Map(pairs.map(({ left, right }) => [right.names[0], left.id]))
+  const scores = new Map(
+    results.filter((match) => match.matchIsFinished).map((match) => {
+      const end = match.matchResults.find((result) => result.resultTypeID === 2)
+      return [`${espnId.get(match.team1.teamName)}-${espnId.get(match.team2.teamName)}`, `${end?.pointsTeam1}:${end?.pointsTeam2}`]
+    }),
+  )
+  const finished = matches.filter((match) => match.finished)
+  for (const match of finished) {
+    const other = scores.get(`${match.homeId}-${match.awayId}`)
+    if (other !== `${match.homeScore}:${match.awayScore}`) issues.push(`${match.label}: ESPN ${match.homeScore}:${match.awayScore}, OpenLigaDB ${other ?? 'no result'}`)
   }
-  return { issues, withMatchday }
+  return { fact: `${pairs.length} clubs and ${finished.length} results with OpenLigaDB`, issues }
+}
+
+async function checkSportsDb(league, espn, season) {
+  const rows = sportsDbRows(await getJson(`https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=${league.sportsDb}&s=${season}-${season + 1}`))
+  const { pairs, unmatchedRight } = pairClubs(espn, rows)
+  const current = pairs.filter(({ left, right }) => left.played === right.played)
+  return {
+    fact: `${current.length} of ${rows.length} top clubs with TheSportsDB`,
+    issues: [
+      ...unmatchedRight.map((row) => `${row.label}: only in TheSportsDB`),
+      ...current.flatMap(({ left, right }) =>
+        ['points', 'goalDifference', 'goalsFor'].filter((key) => left[key] !== right[key]).map((key) => `${left.label}: ${key} ESPN ${left[key]}, TheSportsDB ${right[key]}`),
+      ),
+    ],
+  }
 }
 
 async function checkLeague(league, season) {
-  const [espnPayload, fdPayload, fdMatches, openLiga, months] = await Promise.all([
-    viaProxy(`https://site.web.api.espn.com/apis/v2/sports/soccer/${league.espn}/standings`),
-    viaProxy(`https://api.football-data.org/v4/competitions/${league.fd}/standings?season=${season}`),
-    viaProxy(`https://api.football-data.org/v4/competitions/${league.fd}/matches?season=${season}`),
-    league.id === 'bundesliga' ? viaProxy(`https://api.openligadb.de/getbltable/bl1/${season}`) : null,
-    Promise.all(
-      seasonMonths(season).map((month) => viaProxy(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.espn}/scoreboard?dates=${month}&limit=500`)),
-    ),
+  const site = `https://site.web.api.espn.com/apis`
+  const [table, months] = await Promise.all([
+    getJson(`${site}/v2/sports/soccer/${league.espn}/standings`),
+    Promise.all(seasonMonths(season).map((month) => getJson(`${site}/site/v2/sports/soccer/${league.espn}/scoreboard?dates=${month}&limit=500`))),
   ])
-  const espn = espnRows(espnPayload)
-  const fd = fdRows(fdPayload)
+  const espn = espnRows(table)
   const matches = months.flatMap((month) => month.events ?? []).map(espnMatch)
   const finished = matches.filter((match) => match.finished)
-  const fdTable = compareTables(espn, fd, 'football-data', ['played', 'points', 'goalDifference', 'goalsFor', 'position'])
-  const fixtures = checkFixtures(matches, fdMatches.matches ?? [], fdTable.pairs)
+  const other = await (league.sportsDb ? checkSportsDb(league, espn, season) : checkOpenLiga(espn, matches, season)).catch((error) => ({
+    fact: 'nothing',
+    issues: [`not compared with a second source: ${error.message}`],
+  }))
   return {
     league,
-    facts: `${fdTable.pairs.length}/${league.teams} clubs, ${finished.length}/${matches.length} matches played, ${fixtures.withMatchday} with matchday, ${matches.filter((match) => match.timeTbd).length} without kick-off time`,
+    facts: `${espn.length}/${league.teams} clubs, ${finished.length}/${matches.length} matches played, ${matches.filter((match) => match.timeTbd).length} without kick-off time; compared: ${other.fact}`,
     issues: [
       ...arithmetic(espn, league.teams).map((issue) => `ESPN: ${issue}`),
-      ...arithmetic(fd, league.teams).map((issue) => `football-data: ${issue}`),
-      ...fdTable.issues,
-      ...(openLiga ? compareTables(espn, openLigaRows(openLiga), 'OpenLigaDB', ['played', 'points', 'goalDifference', 'goalsFor']).issues : []),
       ...checkComputed(league, espn, matches),
       ...finished.filter((match) => !match.eventsMatchScore).map((match) => `${match.label}: goal events do not add up to ${match.homeScore}:${match.awayScore}`),
-      ...fixtures.issues,
+      ...checkMatchdays(league, season, matches),
+      ...other.issues,
     ],
   }
 }
 
 const season = seasonStartYear()
-// football-data.org allows 10 calls per minute; five leagues need exactly 10.
 const results = await Promise.all(
   LEAGUES.map((league) =>
     checkLeague(league, season).catch((error) => ({ league, facts: '–', issues: [`error: ${error instanceof Error ? error.message : String(error)}`] })),

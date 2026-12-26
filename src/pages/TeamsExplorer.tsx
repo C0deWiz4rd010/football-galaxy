@@ -90,7 +90,7 @@ export default function TeamsExplorer() {
               ) : null}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,240px)_auto]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,240px)_auto]">
               <label className="surface-soft flex items-center gap-2 rounded-lg px-3 py-3 focus-within:ring-2 focus-within:ring-ring">
                 <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="sr-only">{t('searchTeamsPlaceholder')}</span>
@@ -122,7 +122,7 @@ export default function TeamsExplorer() {
           </div>
         </StaggerGridItem>
 
-        <StaggerGridItem as="section" className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <StaggerGridItem as="section" className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="surface-soft rounded-lg px-4 py-3 text-sm text-muted-foreground">
             {selectedLeagueId !== 'all'
               ? t('showingTeamsInLeague', { count: teams.length })
@@ -143,7 +143,7 @@ export default function TeamsExplorer() {
           </label>
         </StaggerGridItem>
 
-        <StaggerGridItem as="section" className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <StaggerGridItem as="section" className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {isError ? (
             <div className="lg:col-span-2 xl:col-span-3">
               <ErrorState onRetry={refetch} />
@@ -223,7 +223,7 @@ export default function TeamsExplorer() {
           ))}
         </StaggerGridItem>
 
-        <StaggerGridItem as="section" className="grid gap-4 lg:grid-cols-3">
+        <StaggerGridItem as="section" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="stat-card p-4">
             <Trophy className="h-5 w-5 text-muted-foreground" />
             <h2 className="mt-3 text-lg font-semibold">{t('leagueContextFirst')}</h2>

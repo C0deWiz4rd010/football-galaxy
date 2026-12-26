@@ -1,6 +1,8 @@
 /** Building blocks shared by every World Cup page: shell, titles, navigation, flags, states. */
+import { useEffect, useRef } from 'react'
+
 import { ChevronRight, Search } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import { worldCupNav } from '@/app/navigation'
 import { AssetImage } from '@/components/shared/AssetImage'
@@ -44,7 +46,7 @@ export function WorldCupShell({ children }: { children: React.ReactNode }) {
 }
 
 function freshnessFromQuality(quality: DataQualityMeta): DataFreshness {
-  return quality.isLive ? 'live' : 'official'
+  return quality.isLive ? 'live' : 'archive'
 }
 
 export function WorldCupQualityBadge({ quality }: { quality: DataQualityMeta }) {
@@ -58,7 +60,7 @@ export function WorldCupDataStatus({ quality }: { quality: DataQualityMeta }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-2xs uppercase tracking-eyebrow text-muted-foreground">{t('wcDataStatus')}</p>
-          <h2 className="mt-1 text-sm font-semibold">{quality.isLive ? t('wcFeedLive') : t('wcFeedOfficial')}</h2>
+          <h2 className="mt-1 text-sm font-semibold">{quality.isLive ? t('wcFeedLive') : t('wcFeedArchive')}</h2>
         </div>
         <WorldCupQualityBadge quality={quality} />
       </div>
@@ -81,7 +83,7 @@ export function WorldCupPageTitle({
   const { t } = useLocale()
   return (
     <section className="stat-card flex flex-wrap items-center justify-between gap-4 rounded-xl p-4">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-warning/12 text-warning-fg">{icon}</div>
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold leading-tight tracking-tight">{title}</h1>
@@ -101,10 +103,20 @@ export function WorldCupPageTitle({
 
 export function WorldCupSectionNav() {
   const { t } = useLocale()
+  const { pathname } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+
+  // The last sections start outside the narrow bar: bring the current one into view.
+  useEffect(() => {
+    const current = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav.current && current) nav.current.scrollLeft = current.offsetLeft - (nav.current.clientWidth - current.offsetWidth) / 2
+  }, [pathname])
+
   return (
     <div className="sticky top-header-offset z-sticky">
       <nav
-        className="flex gap-1 overflow-x-auto rounded-xl border border-border/50 bg-background/70 p-1.5 backdrop-blur-xl sm:gap-2 sm:pr-8"
+        ref={nav}
+        className="relative flex gap-1 overflow-x-auto rounded-xl border border-border/50 bg-background/70 p-1.5 backdrop-blur-xl sm:gap-2 sm:pr-8"
         aria-label={t('wcSections')}
       >
         {worldCupNav.map((item) => (
@@ -135,7 +147,7 @@ export function WorldCupLoading() {
       <div aria-busy="true" className="contents">
         <Skeleton className="h-24 rounded-xl" />
         <Skeleton className="h-12 rounded-xl" />
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Skeleton className="h-72 rounded-xl" />
           <Skeleton className="h-72 rounded-xl" />
           <Skeleton className="h-72 rounded-xl" />
@@ -184,12 +196,12 @@ export function WorldCupEmptyState({
 
 export function SignalCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: string }) {
   return (
-    <div className="surface-soft flex min-h-16 items-center justify-between gap-3 rounded-lg p-3">
-      <div className="flex items-center gap-3">
-        <div className={cn('flex size-9 shrink-0 items-center justify-center rounded-md bg-foreground/10', tone)}>{icon}</div>
-        <span className="text-xs text-muted-foreground">{label}</span>
+    <div className="surface-soft flex min-h-16 items-center gap-3 rounded-lg p-3">
+      <div className={cn('flex size-9 shrink-0 items-center justify-center rounded-md bg-foreground/10', tone)}>{icon}</div>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-sm font-semibold">{value}</p>
       </div>
-      <span className={cn('truncate text-right font-mono text-base font-bold tabular-nums', tone)}>{value}</span>
     </div>
   )
 }

@@ -5,7 +5,6 @@ import { ArrowUpDown, Search } from 'lucide-react'
 
 import { PlayerListTable } from '@/components/player/PlayerListTable'
 import { PageWrapper } from '@/components/layout/PageWrapper'
-import { AssetImage } from '@/components/shared/AssetImage'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
 import { Segmented } from '@/components/shared/Segmented'
@@ -14,10 +13,10 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/contexts/LocaleContext'
 import { Freshness } from '@/components/shared/Freshness'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLeagueSummaries, useRefreshLeagues } from '@/hooks/queries/football'
 import { useUrlParam, useUrlState, useUrlText } from '@/hooks/useUrlState'
 import { leagues } from '@/lib/leagues'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { League, LeagueId, LeaguePlayer } from '@/services/types'
 
 type SortKey = 'goals' | 'assists' | 'contributions' | 'appearances'
@@ -45,17 +44,11 @@ function PlayerCard({ entry, league, rank }: { entry: LeaguePlayer; league: Leag
       <Link to={`/${player.leagueId}/player/${player.id}`} className="stat-card interactive-card group flex h-full flex-col gap-3 p-4">
         <div className="flex items-center gap-3 pr-8">
           <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground">{rank}</span>
-          <AssetImage
-            src={player.photo}
-            fallbackSrc={[...(player.photoSources ?? []), createPlayerAvatar(initialsFromName(player.name), team.primaryColor ?? league.color)]}
-            alt=""
-            className="h-12 w-12 shrink-0 rounded-full bg-muted object-cover ring-2 ring-border/40"
-            loading="lazy"
-          />
+          <PlayerPhoto player={player} color={team.primaryColor ?? league.color} size={48} className="rounded-full ring-2 ring-border/40" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold leading-tight">{player.name}</p>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-              <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: team.primaryColor ?? league.color }} />
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full ring-1 ring-foreground/25" style={{ backgroundColor: team.primaryColor ?? league.color }} />
               {team.shortName}
               <span aria-hidden>·</span>
               {league.abbreviation}

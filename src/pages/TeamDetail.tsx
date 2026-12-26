@@ -31,11 +31,12 @@ import { isNotFoundError } from '@/services/errors'
 import { formFromMatches } from '@/services/footballData'
 import { FormDots } from '@/components/shared/FormDots'
 import { CompareButton } from '@/components/player/CompareButton'
-import { getCrestSources, getPlayerPhotoSources } from '@/lib/assetSources'
-import { splitMatches } from '@/lib/matches'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
+import { getCrestSources } from '@/lib/assetSources'
+import { homeVenueOf, splitMatches } from '@/lib/matches'
 import { formatNumber } from '@/lib/utils'
 import { positionLabelKey } from '@/lib/positions'
-import { createPlayerAvatar, createTeamCrest, FALLBACK_TEAM_COLORS, initialsFromName } from '@/lib/visualAssets'
+import { createTeamCrest, FALLBACK_TEAM_COLORS } from '@/lib/visualAssets'
 import { isLeagueId } from '@/lib/leagues'
 import { useEntityTitle } from '@/app/documentMeta'
 
@@ -97,6 +98,7 @@ export default function TeamDetail() {
 
   const players = squad?.players ?? []
   const standing = standingsWithForm.find((item) => item.team.id === team.id)
+  const stadium = team.stadium ?? homeVenueOf(matches ?? [], team.id)
   const recentForm = formFromMatches(matches ?? [], team.id)
   const ages = players.map((player) => player.age).filter((age): age is number => typeof age === 'number')
   const averageAge = ages.length > 0 ? formatNumber(ages.reduce((sum, age) => sum + age, 0) / ages.length, 1) : '-'
@@ -117,7 +119,7 @@ export default function TeamDetail() {
           {/* Scrim: keeps white text readable on any club colours (white kits included). */}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-black/35 via-black/40 to-black/55" />
           <BackButton variant="icon" onMedia fallbackTo={`/${team.leagueId}`} className="relative mb-3" />
-          <div className="relative grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
+          <div className="relative grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
             <div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <AssetImage
@@ -135,7 +137,7 @@ export default function TeamDetail() {
                   width={80}
                   height={80}
                   priority
-                  className="h-20 w-20 rounded-lg object-contain ring-1 ring-white/20"
+                  className="crest-tile h-20 w-20 rounded-lg bg-white/95 object-contain p-2 ring-1 ring-white/20"
                 />
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -145,12 +147,7 @@ export default function TeamDetail() {
                   <h1 className="mt-2 text-2xl font-semibold tracking-tight">{team.name}</h1>
                   <p className="mt-1 text-sm text-white/80">
                     {[
-                      team.manager ? (
-                        <Link key="coach" to={`/${team.leagueId}/team/${team.id}/coach`} className="font-medium text-white hover:text-white/80">
-                          {team.manager}
-                        </Link>
-                      ) : null,
-                      team.stadium ? <span key="stadium">{team.stadium}</span> : null,
+                      stadium ? <span key="stadium">{stadium}</span> : null,
                       team.capacity ? <span key="capacity">{team.capacity.toLocaleString(locale)} {t('seats')}</span> : null,
                     ]
                       .filter(Boolean)
@@ -214,16 +211,7 @@ export default function TeamDetail() {
                     to={`/${topPlayer.leagueId}/player/${topPlayer.id}`}
                     className="flex items-center gap-3 hover:text-white/80"
                   >
-                    <AssetImage
-                      src={topPlayer.photo}
-                      fallbackSrc={[
-                        ...getPlayerPhotoSources(topPlayer),
-                        createPlayerAvatar(initialsFromName(topPlayer.name), team.primaryColor),
-                      ]}
-                      alt=""
-                      className="h-14 w-14 rounded-lg object-cover ring-1 ring-white/15"
-                      loading="lazy"
-                    />
+                    <PlayerPhoto player={topPlayer} color={team.primaryColor} size={56} className="rounded-lg ring-1 ring-white/15" />
                     <div>
                       <p className="text-base font-semibold">{topPlayer.name}</p>
                       <p className="text-sm text-white/75">{t(positionLabelKey[topPlayer.position])}</p>
@@ -231,15 +219,15 @@ export default function TeamDetail() {
                   </Link>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-2xs uppercase tracking-eyebrow text-white/60">{t('goals')}</p>
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('goals')}</p>
                       <p className="mt-1 text-xl font-semibold">{topPlayer.stats.goals}</p>
                     </div>
                     <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-2xs uppercase tracking-eyebrow text-white/60">{t('assists')}</p>
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('assists')}</p>
                       <p className="mt-1 text-xl font-semibold">{topPlayer.stats.assists}</p>
                     </div>
                     <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-2xs uppercase tracking-eyebrow text-white/60">{t('appearances')}</p>
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('colApps')}</p>
                       <p className="mt-1 text-xl font-semibold">{topPlayer.stats.appearances}</p>
                     </div>
                   </div>
@@ -274,27 +262,15 @@ export default function TeamDetail() {
             ))}
           </TabsList>
 
-          <TabsContent value="overview" className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.9fr)]">
+          <TabsContent value="overview" className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.9fr)]">
             <div className="grid content-start gap-4">
               <NextMatchCard match={next} standings={standingsWithForm} isPending={!matches} onRetry={scheduleMissing ? () => void refetchMatches() : undefined} />
               <section className="stat-card" aria-labelledby="club-facts-heading">
                 <h2 id="club-facts-heading" className="text-lg font-semibold tracking-tight">{t('atAGlance')}</h2>
                 <dl className="mt-1 divide-y divide-border/50 text-sm">
                   <div className="flex min-h-11 items-center justify-between gap-3">
-                    <dt className="text-muted-foreground">{t('manager')}</dt>
-                    <dd className="font-medium">
-                      {team.manager ? (
-                        <Link to={`/${team.leagueId}/team/${team.id}/coach`} className="inline-flex min-h-11 items-center hover:text-primary">
-                          {team.manager}
-                        </Link>
-                      ) : (
-                        t('notAvailable')
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex min-h-11 items-center justify-between gap-3">
                     <dt className="text-muted-foreground">{t('homeGround')}</dt>
-                    <dd className="text-right font-medium">{team.stadium ?? t('notAvailable')}</dd>
+                    <dd className="text-right font-medium">{stadium ?? t(matches || scheduleMissing ? 'notAvailable' : 'loading')}</dd>
                   </div>
                   <div className="flex min-h-11 items-center justify-between gap-3">
                     <dt className="text-muted-foreground">{t('formLastFive')}</dt>
@@ -326,7 +302,7 @@ export default function TeamDetail() {
           </TabsContent>
 
           <TabsContent value="squad" className="stat-card">
-            <SquadTable players={players} />
+            <SquadTable players={players} color={team.primaryColor} />
           </TabsContent>
 
           {scheduleMissing && ['results', 'statistics', 'form'].includes(tab) ? (
@@ -335,7 +311,7 @@ export default function TeamDetail() {
             </TabsContent>
           ) : (
           <>
-          <TabsContent value="results" className="grid items-start gap-4 lg:grid-cols-2">
+          <TabsContent value="results" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <div className="empty:hidden lg:order-last lg:col-span-2">
               <ClubCupCard european={european} />
             </div>
@@ -349,7 +325,7 @@ export default function TeamDetail() {
             </section>
           </TabsContent>
 
-          <TabsContent value="statistics" className="grid items-start gap-4 lg:grid-cols-2">
+          <TabsContent value="statistics" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <VenueRecord teamId={team.id} matches={leagueMatches} standings={standingsWithForm} />
             <SeasonComparison leagueId={team.leagueId} teamId={team.id} matches={matches} />
             <div className="stat-card">
@@ -368,7 +344,7 @@ export default function TeamDetail() {
             </div>
           </TabsContent>
 
-          <TabsContent value="form" className="grid items-start gap-4 xl:grid-cols-2">
+          <TabsContent value="form" className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <PositionHistory team={team} matches={leagueMatches} standings={official} />
             <section className="stat-card" aria-labelledby="points-trend-heading">
               <h2 id="points-trend-heading" className="mb-3 text-lg font-semibold tracking-tight">{t('pointsTrend')}</h2>

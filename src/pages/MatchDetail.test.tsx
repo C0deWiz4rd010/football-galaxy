@@ -17,7 +17,6 @@ import MatchDetail from './MatchDetail'
 vi.mock('@/services/footballData', () => ({
   getLeagueSummary: vi.fn(async () => ({ standings: [] })),
   getMatches: vi.fn(async () => []),
-  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
   forgetLeague: vi.fn(),
   withRecentForm: (standings: unknown) => standings,
 }))

@@ -16,7 +16,6 @@ const rules = JSON.parse(readFileSync(new URL('./rules.json', import.meta.url), 
 // PROXY_PORT (not the generic PORT) so dev tooling that exports PORT for Vite
 // cannot make both servers fight over the same port.
 const PORT = Number(process.env.PROXY_PORT ?? 8787)
-const FOOTBALL_DATA_API_KEY = process.env.FOOTBALL_DATA_API_KEY?.trim() ?? ''
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173')
     .split(',')
@@ -92,9 +91,8 @@ function sendStale(response, entry, cors) {
   send(response, 200, entry.body, { ...cors, 'content-type': entry.contentType, 'cache-control': 'no-store', 'x-proxy-cache': 'stale', 'x-proxy-fetched-at': String(entry.storedAt) })
 }
 
-async function fetchUpstream(target, host) {
+async function fetchUpstream(target) {
   const headers = { accept: 'application/json', 'user-agent': 'FootballGalaxyProxy/2.0' }
-  if (host === 'api.football-data.org' && FOOTBALL_DATA_API_KEY) headers['x-auth-token'] = FOOTBALL_DATA_API_KEY
   try {
     const upstream = await fetch(target, {
       headers,
@@ -105,7 +103,7 @@ async function fetchUpstream(target, host) {
     if (length > rules.maxBodyBytes) return { status: 0, error: 'Upstream response is too large.' }
     const body = Buffer.from(await upstream.arrayBuffer())
     if (body.length > rules.maxBodyBytes) return { status: 0, error: 'Upstream response is too large.' }
-    const retryAfter = upstream.headers.get('retry-after') ?? upstream.headers.get('x-requestcounter-reset') ?? ''
+    const retryAfter = upstream.headers.get('retry-after') ?? ''
     return {
       status: upstream.status,
       body,
@@ -178,17 +176,7 @@ async function handle(request, response) {
   }
   const stale = cached && age < rules.maxStaleSeconds ? cached : undefined
 
-  const budget = rules.upstreamBudget[host]
-  if (budget) {
-    const budgetWait = takeSlot(`budget-${host}`, budget.limit, budget.windowSeconds)
-    if (budgetWait > 0) {
-      if (stale) return sendStale(response, stale, cors)
-      console.warn(`[proxy] ${host} budget exhausted, retry in ${budgetWait}s`)
-      return sendError(response, 429, 'Upstream rate limit reached.', { ...cors, 'retry-after': String(budgetWait) })
-    }
-  }
-
-  const upstream = await fetchUpstream(parsed.href, host)
+  const upstream = await fetchUpstream(parsed.href)
   if (upstream.status === 200) {
     const storedAt = Date.now()
     cacheWrite(key, { body: upstream.body, contentType: upstream.contentType, storedAt })
@@ -218,9 +206,4 @@ createServer((request, response) => {
   })
 }).listen(PORT, () => {
   console.log(`Football Galaxy proxy listening on http://localhost:${PORT}/api/live`)
-  console.log(
-    FOOTBALL_DATA_API_KEY
-      ? 'football-data.org key detected — requests to api.football-data.org are authenticated.'
-      : 'No FOOTBALL_DATA_API_KEY — football-data.org requests will be rejected upstream.',
-  )
 })

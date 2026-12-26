@@ -4,26 +4,22 @@ import { useProxyHealth } from '@/hooks/useProxyHealth'
 import { useLocale } from '@/contexts/LocaleContext'
 
 /**
- * Explains "endless loading" when no data can arrive:
- * - development: the proxy process is not running (with the command to start it);
- * - production: the build has no proxy configured (e.g. a GitHub Pages build
- *   without VITE_LIVE_DATA_PROXY_URL — the providers block direct browser
- *   calls) or the configured proxy is unreachable.
+ * Explains "endless loading" when a configured proxy does not answer. In
+ * development it names the command to start it. Without a proxy the app asks
+ * the sources directly and there is nothing to report.
  */
 export function ProxyHealthBanner() {
   const status = useProxyHealth()
   const { t } = useLocale()
 
-  const devOffline = import.meta.env.DEV && status === 'offline'
-  const prodProblem = !import.meta.env.DEV && (status === 'disabled' || status === 'offline')
-  if (!devOffline && !prodProblem) return null
+  if (status !== 'offline') return null
 
   return (
     <div className="fixed inset-x-0 top-0 z-banner flex justify-center px-3 pt-3" role="status">
       <div className="flex w-full max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm shadow-lg backdrop-blur">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden />
         <div className="min-w-0">
-          {devOffline ? (
+          {import.meta.env.DEV ? (
             <>
               <p className="font-semibold text-warning-fg">{t('proxyOfflineTitle')}</p>
               <p className="text-warning-fg/80">
@@ -34,9 +30,9 @@ export function ProxyHealthBanner() {
           ) : (
             <>
               <p className="font-semibold text-warning-fg">
-                {status === 'disabled' ? t('proxyMissingTitle') : t('proxyUnreachableTitle')}
+                {t('proxyUnreachableTitle')}
               </p>
-              <p className="text-warning-fg/80">{status === 'disabled' ? t('proxyMissingHint') : t('proxyUnreachableHint')}</p>
+              <p className="text-warning-fg/80">{t('proxyUnreachableHint')}</p>
             </>
           )}
         </div>

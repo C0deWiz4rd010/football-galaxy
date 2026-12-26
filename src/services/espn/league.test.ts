@@ -15,10 +15,9 @@ vi.mock('@/services/thesportsdb/teams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/thesportsdb/teams')>()),
   getTeamMetaIndex: vi.fn(async () => ({
     byEspnId: new Map([['359', { stadium: 'Emirates Stadium', capacity: 60704 }]]),
-    byName: new Map([['arsenal', { manager: 'Mikel Arteta' }]]),
+    byName: new Map(),
   })),
 }))
-vi.mock('@/services/wikidata', () => ({ withWikidataPortrait: vi.fn(async (player: unknown) => player) }))
 
 import { LiveHttpError, fetchLiveJson } from '@/services/net/liveClient'
 
@@ -28,7 +27,6 @@ const team = (id: string, name: string, abbreviation: string) => ({
   id,
   displayName: name,
   abbreviation,
-  color: 'ff0000',
   logos: [{ href: `https://a.espncdn.com/${id}.png`, rel: ['full', 'default'] }],
 })
 
@@ -47,9 +45,6 @@ const event = (id: string, homeId: string, awayId: string, state: 'pre' | 'in' |
 })
 
 function routes(url: string): unknown {
-  if (url.endsWith('/eng.1/teams')) {
-    return { sports: [{ leagues: [{ teams: [{ team: team('359', 'Arsenal', 'ARS') }, { team: team('382', 'Manchester City', 'MNC') }] }] }] }
-  }
   if (url.endsWith('/eng.1/standings')) {
     const stats = (rank: number, points: number) => [
       { name: 'rank', value: rank },
@@ -67,8 +62,8 @@ function routes(url: string): unknown {
         {
           standings: {
             entries: [
-              { team: { id: '382' }, stats: stats(2, 3) },
-              { team: { id: '359' }, stats: stats(1, 6) },
+              { team: team('382', 'Manchester City', 'MNC'), stats: stats(2, 3) },
+              { team: team('359', 'Arsenal', 'ARS'), stats: stats(1, 6) },
             ],
           },
         },
@@ -124,12 +119,12 @@ describe('ESPN league provider', () => {
     vi.clearAllMocks()
   })
 
-  it('builds a mock-free summary from four upstream calls', async () => {
+  it('builds a mock-free summary from three upstream calls', async () => {
     const summary = await league.getLeagueSummary('premier-league')
 
     expect(summary.standings.map((row) => row.team.name)).toEqual(['Arsenal', 'Manchester City'])
     expect(summary.standings[0]).toMatchObject({ points: 6, played: 2, form: [] })
-    expect(summary.teams.find((item) => item.id === '359')).toMatchObject({ primaryColor: '#ff0000' })
+    expect(summary.teams.find((item) => item.id === '359')).toMatchObject({ primaryColor: '#e20520' })
     expect(summary.teams.find((item) => item.id === '359')?.stadium).toBeUndefined()
     expect(summary.topScorers[0]).toMatchObject({ goals: 5, player: { id: 'espn-9', name: 'Erling Haaland', teamId: '382' } })
     expect(summary.topAssists[0]?.player.name).toBe('Bukayo Saka')
@@ -137,13 +132,13 @@ describe('ESPN league provider', () => {
     // Two clubs play a two-matchday season, so the next round is clamped to 2.
     expect(summary.season.currentMatchday).toBe(2)
     expect(summary.recentMatches[0]).toMatchObject({ status: 'SCHEDULED', homeScore: undefined })
-    // teams, standings, scoreboard, statistics — club metadata waits for team pages
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    // standings, scoreboard, statistics — club metadata waits for team pages
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
-  it('adds stadium and coach on the team page', async () => {
+  it('adds the stadium on the team page', async () => {
     const team = await league.getTeam('premier-league', '359')
-    expect(team).toMatchObject({ stadium: 'Emirates Stadium', manager: 'Mikel Arteta' })
+    expect(team).toMatchObject({ stadium: 'Emirates Stadium' })
   })
 
   it('flags a failed leaders feed instead of returning an empty leaderboard', async () => {

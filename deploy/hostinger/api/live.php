@@ -4,8 +4,8 @@
  *
  * Implements proxy/SPEC.md with the rules in rules.json (copied next to this
  * file by `npm run build:hostinger`): host allowlist, origin check, per-IP
- * rate limit, a shared football-data.org budget, a file cache with per-route
- * TTLs and stale-on-error. The football-data.org key never reaches the browser.
+ * rate limit and a file cache with per-route TTLs and stale-on-error. No data
+ * source needs a key.
  */
 
 declare(strict_types=1);
@@ -113,22 +113,9 @@ if ($cached && $age < $ttl) {
 }
 $stale = $cached && $age < (int) $rules['maxStaleSeconds'] ? $cached : null;
 
-// --- Upstream budget (shared by every visitor) -------------------------------
-
-$budget = $rules['upstreamBudget'][$host] ?? null;
-if (is_array($budget)) {
-    $budgetWait = fg_take_slot($dataDir, 'budget-' . sha1($host), (int) $budget['limit'], (int) $budget['windowSeconds']);
-    if ($budgetWait > 0) {
-        if ($stale) {
-            fg_send_stale($stale, $corsHeaders);
-        }
-        fg_error(429, 'Upstream rate limit reached.', array_merge($corsHeaders, ['Retry-After: ' . $budgetWait]));
-    }
-}
-
 // --- Upstream call -----------------------------------------------------------
 
-$upstream = fg_fetch($target, $host, $config, $rules);
+$upstream = fg_fetch($target, $rules);
 if ($upstream['status'] === 200) {
     if (strlen($upstream['body']) <= (int) $rules['maxCacheableBytes']) {
         fg_cache_write($dataDir, $cacheKey, $upstream['body'], $upstream['contentType']);
@@ -166,7 +153,7 @@ function fg_config(): array
         }
     }
     $config = [];
-    foreach (['FOOTBALL_DATA_API_KEY', 'ALLOWED_ORIGINS', 'FG_PROXY_DATA_DIR'] as $name) {
+    foreach (['ALLOWED_ORIGINS', 'FG_PROXY_DATA_DIR'] as $name) {
         $env = getenv($name);
         $config[$name] = trim(is_string($env) && $env !== '' ? $env : (string) ($file[$name] ?? ''));
     }
@@ -271,12 +258,9 @@ function fg_maybe_prune(string $dir, array $rules): void
     }
 }
 
-function fg_fetch(string $target, string $host, array $config, array $rules): array
+function fg_fetch(string $target, array $rules): array
 {
     $headers = ['Accept: application/json', 'User-Agent: FootballGalaxyProxy/2.0'];
-    if ($host === 'api.football-data.org' && $config['FOOTBALL_DATA_API_KEY'] !== '') {
-        $headers[] = 'X-Auth-Token: ' . $config['FOOTBALL_DATA_API_KEY'];
-    }
     $maxBytes = (int) $rules['maxBodyBytes'];
     $body = '';
     $tooLarge = false;
@@ -314,7 +298,7 @@ function fg_fetch(string $target, string $host, array $config, array $rules): ar
     if ($ok === false || $status === 0) {
         return ['status' => 0, 'error' => null, 'body' => '', 'contentType' => '', 'retryAfter' => ''];
     }
-    $retryAfter = $responseHeaders['retry-after'] ?? ($responseHeaders['x-requestcounter-reset'] ?? '');
+    $retryAfter = $responseHeaders['retry-after'] ?? '';
     return [
         'status' => $status,
         'error' => null,

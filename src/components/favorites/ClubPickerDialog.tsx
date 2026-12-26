@@ -25,7 +25,7 @@ function ClubGrid({ leagueId }: { leagueId: LeagueId }) {
 
   if (isPending) {
     return (
-      <div role="status" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div role="status" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <span className="sr-only">{t('loading')}</span>
         {Array.from({ length: 12 }, (_, index) => (
           <Skeleton key={index} className="h-12" />
@@ -37,7 +37,7 @@ function ClubGrid({ leagueId }: { leagueId: LeagueId }) {
   if (!clubs.length) return <EmptyState title={t('noClubsFound')} description={t('noClubsFoundHint')} />
 
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {clubs.map((club) => {
         const active = favorites.isFavorite('team', club.id)
         const Icon = active ? Check : Plus

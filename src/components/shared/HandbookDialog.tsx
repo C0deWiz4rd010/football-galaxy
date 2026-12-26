@@ -129,7 +129,6 @@ export default function HandbookDialog({ open, onOpenChange }: { open: boolean; 
             <H>{t('handbookDataTitle')}</H>
             <P>{t('handbookDataBody')}</P>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">football-data.org</Badge>
               <Badge variant="outline">TheSportsDB</Badge>
               <Badge variant="outline">ESPN</Badge>
               <Badge variant="outline">OpenLigaDB</Badge>
@@ -181,7 +180,7 @@ export default function HandbookDialog({ open, onOpenChange }: { open: boolean; 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="grid max-w-4xl gap-0 overflow-hidden p-0 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <DialogContent className="grid grid-cols-1 max-w-4xl gap-0 overflow-hidden p-0 sm:grid-cols-[200px_minmax(0,1fr)]">
         <DialogTitle className="sr-only">{t('handbookTitle')}</DialogTitle>
         <nav className="border-b border-border bg-muted/30 p-3 sm:border-b-0 sm:border-r">
           <p className="px-2 pb-2 text-2xs font-semibold uppercase tracking-eyebrow text-muted-foreground">

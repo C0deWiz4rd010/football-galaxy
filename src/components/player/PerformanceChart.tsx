@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import { ChartTooltip } from '@/components/charts/ChartTooltip'
 import { axisTick, chartColors, tooltipProps, useChartMotion } from '@/components/charts/chartTheme'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useLocale } from '@/contexts/LocaleContext'
@@ -37,7 +38,7 @@ export function PerformanceChart({ player }: { player: Player }) {
             <CartesianGrid vertical={false} stroke={chartColors.grid} />
             <XAxis dataKey="name" tick={axisTick} />
             <YAxis tick={axisTick} tickFormatter={(value: number) => value.toLocaleString(currentLocaleTag())} />
-            <Tooltip {...tooltipProps} formatter={(value) => formatNumber(Number(value), 2)} />
+            <Tooltip {...tooltipProps} content={<ChartTooltip />} formatter={(value) => formatNumber(Number(value), 2)} />
             <Bar {...chartMotion} dataKey="value" name={t('perAppearance')} fill={chartColors.primary} radius={[4, 4, 0, 0]}>
               <LabelList dataKey="value" position="top" formatter={(value: unknown) => formatNumber(Number(value), 2)} className="fill-foreground text-xs" />
             </Bar>

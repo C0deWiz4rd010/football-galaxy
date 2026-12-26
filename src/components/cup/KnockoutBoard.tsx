@@ -126,7 +126,7 @@ export function KnockoutBoard({ rounds }: { rounds: KnockoutRound[] }) {
           </button>
         ))}
       </div>
-      <section aria-label={stageLabel(active.stage, t)} className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label={stageLabel(active.stage, t)} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {active.ties.map((tie) => (
           <TieCard key={tie.id} tie={tie} />
         ))}

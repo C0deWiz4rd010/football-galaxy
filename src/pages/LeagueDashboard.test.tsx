@@ -15,7 +15,6 @@ import LeagueDashboard from './LeagueDashboard'
 vi.mock('@/services/footballData', () => ({
   getLeagueSummary: vi.fn(),
   getMatches: vi.fn(async () => []),
-  getMatchdays: vi.fn(async () => ({ clubs: [], fixtures: [] })),
   forgetLeague: vi.fn(),
   withRecentForm: (standings: unknown) => standings,
 }))
@@ -148,7 +147,7 @@ describe('LeagueDashboard', () => {
 
     const stored = JSON.parse(localStorage.getItem('football-favorites-v2')!)
     expect(stored.matches).toEqual([{ id: 'm1', leagueId: 'premier-league', name: 'Test Club 1 – Test Club 2', utcDate: next.utcDate }])
-    expect(stored.players).toEqual([{ id: 'espn-1000', leagueId: 'premier-league', name: 'Leader 1', image: '' }])
+    expect(stored.players).toEqual([{ id: 'espn-1000', leagueId: 'premier-league', name: 'Leader 1' }])
   })
 
   it('keeps the star next to the club in the desktop table', async () => {

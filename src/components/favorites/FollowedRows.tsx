@@ -3,8 +3,8 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 import { calledOffKey, kickoffLabel } from '@/components/league/matchLabels'
-import { AssetImage } from '@/components/shared/AssetImage'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import type { FavoriteEntry, FollowedMatch } from '@/contexts/FavoritesContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useMatches } from '@/hooks/queries/football'
@@ -14,7 +14,6 @@ import { isCupId } from '@/lib/competitions'
 import { getLeague, isLeagueId } from '@/lib/leagues'
 import { matchPath } from '@/lib/matchPath'
 import { localDayKey } from '@/lib/matches'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 
 import { MoveButtons } from './MoveButtons'
 
@@ -25,7 +24,7 @@ export function PlayerRow({ entry, index, total, onMove }: { entry: FavoriteEntr
   return (
     <li className="flex items-center gap-1 py-2">
       <Link to={`/${entry.leagueId}/player/${entry.id}`} className={linkClass}>
-        <AssetImage src={entry.image} fallbackSrc={createPlayerAvatar(initialsFromName(entry.name))} alt="" width={40} height={40} className="size-10 shrink-0 rounded-md object-cover" />
+        <PlayerPhoto player={{ id: entry.id, leagueId: entry.leagueId, name: entry.name, photo: entry.image }} color={getLeague(entry.leagueId).color} size={40} className="rounded-md" />
         <span className="min-w-0">
           <span className="block break-words text-sm font-semibold leading-tight">{entry.name}</span>
           <span className="block text-xs text-muted-foreground">{getLeague(entry.leagueId).name}</span>

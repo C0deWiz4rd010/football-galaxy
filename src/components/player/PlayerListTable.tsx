@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
 
-import { AssetImage } from '@/components/shared/AssetImage'
 import { FavoriteStar } from '@/components/shared/FavoriteStar'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
 import { useLocale } from '@/contexts/LocaleContext'
 import { getLeague } from '@/lib/leagues'
 import { cn } from '@/lib/utils'
-import { createPlayerAvatar, initialsFromName } from '@/lib/visualAssets'
 import type { LeaguePlayer } from '@/services/types'
 
 /** Players as dense rows, to compare many at a glance. */
@@ -39,13 +38,7 @@ export function PlayerListTable({ players }: { players: LeaguePlayer[] }) {
                     to={`/${player.leagueId}/player/${player.id}`}
                     className="flex min-h-12 items-center gap-2.5 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                   >
-                    <AssetImage
-                      src={player.photo}
-                      fallbackSrc={[...(player.photoSources ?? []), createPlayerAvatar(initialsFromName(player.name), team.primaryColor ?? league.color)]}
-                      alt=""
-                      className="size-8 shrink-0 rounded-full bg-muted object-cover"
-                      loading="lazy"
-                    />
+                    <PlayerPhoto player={player} color={team.primaryColor ?? league.color} size={32} className="rounded-full" />
                     <span className="min-w-0">
                       <span className="line-clamp-2 break-words font-medium leading-tight sm:line-clamp-1">{player.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">{team.name} · {league.abbreviation}</span>

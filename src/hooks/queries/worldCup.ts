@@ -7,8 +7,6 @@ import type {
   WorldCupDashboard,
   WorldCupFixture,
   WorldCupGroupStanding,
-  WorldCupLineup,
-  WorldCupMatchStatistic,
   WorldCupSquad,
   WorldCupTeam,
 } from '@/services/worldCup/types'
@@ -66,22 +64,7 @@ export const worldCupQueries = {
       enabled: Boolean(matchId),
       ...ARCHIVE,
     }),
-  lineups: (matchId: string | undefined) =>
-    queryOptions<WorldCupLineup[]>({
-      queryKey: queryKeys.worldCup('getFixtureLineups', { matchId }),
-      queryFn: () => worldCup.getWorldCupFixtureLineups({ matchId }),
-      enabled: Boolean(matchId),
-      ...ARCHIVE,
-    }),
-  statistics: (matchId: string | undefined) =>
-    queryOptions<WorldCupMatchStatistic[]>({
-      queryKey: queryKeys.worldCup('getFixtureStatistics', { matchId }),
-      queryFn: () => worldCup.getWorldCupFixtureStatistics({ matchId }),
-      enabled: Boolean(matchId),
-      ...ARCHIVE,
-    }),
 }
-
 
 export const useWorldCupDashboard = () => useQuery(worldCupQueries.dashboard())
 export const useWorldCupFixtures = () => useQuery(worldCupQueries.fixtures())
@@ -90,6 +73,3 @@ export const useWorldCupBracket = () => useQuery(worldCupQueries.bracket())
 export const useWorldCupTeams = () => useQuery(worldCupQueries.teams())
 export const useWorldCupTeam = (teamId: string | undefined) => useQuery(worldCupQueries.team(teamId))
 export const useWorldCupFixture = (matchId: string | undefined) => useQuery(worldCupQueries.fixture(matchId))
-export const useWorldCupLineups = (matchId: string | undefined) => useQuery(worldCupQueries.lineups(matchId))
-export const useWorldCupStatistics = (matchId: string | undefined) =>
-  useQuery(worldCupQueries.statistics(matchId))

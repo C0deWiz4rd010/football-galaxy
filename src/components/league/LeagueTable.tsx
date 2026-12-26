@@ -487,7 +487,7 @@ export function LeagueTable({ standings: season, live: liveTable = null, view: s
               ))}
             </ol>
           )}
-          <div className="mt-3 grid gap-2 rounded-lg border border-border/45 bg-background/35 p-3 text-xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-border/45 bg-background/35 p-3 text-xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
             <p className="sm:col-span-2 xl:col-span-4">
               <span className="font-semibold text-foreground/80">{t('tableLegend')}: </span>
               {t('tableAbbrevLegend')}

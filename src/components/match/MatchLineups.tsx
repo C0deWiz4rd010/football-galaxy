@@ -137,7 +137,7 @@ function TeamLineup({ team, lineup, marks }: PlayersProps & { lineup?: Lineup })
   )
 }
 
-export function MatchLineups({ match, details }: { match: Match; details: MatchDetails }) {
+export function MatchLineups({ match, details }: { match: Pick<Match, 'homeTeam' | 'awayTeam' | 'status'>; details: Pick<MatchDetails, 'lineups' | 'timeline'> }) {
   const { t } = useLocale()
   const { home, away } = details.lineups
   if (!home && !away) {
@@ -145,7 +145,7 @@ export function MatchLineups({ match, details }: { match: Match; details: MatchD
   }
   const marks = playerMarks(details.timeline)
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <TeamLineup team={match.homeTeam} lineup={home} marks={marks} />
       <TeamLineup team={match.awayTeam} lineup={away} marks={marks} />
     </div>

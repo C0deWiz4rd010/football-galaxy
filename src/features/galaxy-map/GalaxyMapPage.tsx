@@ -25,6 +25,10 @@ const NodeIcon = memo(function NodeIcon({ type, className, color }: { type: Node
 
 // ─── Level indicator dots ────────────────────────────────────────────────────
 
+/** League colours are mostly dark; on the dark surface they get lighter (`--region-lift`), or nobody sees them. */
+const regionInk = (color: string) => `color-mix(in oklab, ${color}, white var(--region-lift))`
+const tint = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, transparent)`
+
 function LevelDots({ level, max }: { level: number; max: number }) {
   return (
     <div className="flex gap-1">
@@ -81,7 +85,7 @@ function NodeCard({
       <div className="flex items-center justify-between gap-2">
         <span
           className="grid h-8 w-8 shrink-0 place-items-center rounded-md"
-          style={{ background: `${regionColor}33` }}
+          style={{ background: tint(regionColor, 20) }}
         >
           <NodeIcon type={node.type} className="h-4 w-4" color={regionColor} />
         </span>
@@ -159,7 +163,7 @@ function NodeDetailPanel({
         <div className="flex items-center gap-3">
           <span
             className="grid h-10 w-10 shrink-0 place-items-center rounded-md"
-            style={{ background: `${regionColor}33` }}
+            style={{ background: tint(regionColor, 20) }}
           >
             <NodeIcon type={node.type} className="h-5 w-5" color={regionColor} />
           </span>
@@ -272,7 +276,7 @@ function RegionPanel({
       {/* Nodes grid */}
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
         {ordered.map((node) => (
-          <NodeCard key={node.id} node={node} regionColor={region.color} onSelect={onNodeSelect} />
+          <NodeCard key={node.id} node={node} regionColor={regionInk(region.color)} onSelect={onNodeSelect} />
         ))}
       </div>
 
@@ -302,7 +306,7 @@ export function GalaxyMapPage() {
   const activeRegion = GALAXY_REGIONS.find((r) => r.id === activeRegionId) ?? GALAXY_REGIONS[0]!
   const plvl = playerLevel(progress.totalXp)
   const detail = selectedNode ? (
-    <NodeDetailPanel node={selectedNode} regionColor={activeRegion.color} onClose={() => setSelectedNode(null)} />
+    <NodeDetailPanel node={selectedNode} regionColor={regionInk(activeRegion.color)} onClose={() => setSelectedNode(null)} />
   ) : null
 
   return (
@@ -329,7 +333,7 @@ export function GalaxyMapPage() {
 
       {import.meta.env.DEV && <GalaxyXpDemo />}
 
-      <div className="grid gap-4 lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_20rem]">
         {/* Regions: scrollable chips on phones, a vertical list from lg. */}
         <nav aria-label={t('galaxyRegions')} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {GALAXY_REGIONS.map((region) => (
@@ -348,7 +352,7 @@ export function GalaxyMapPage() {
                   : 'border-transparent text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
               )}
             >
-              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: region.color }} />
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: regionInk(region.color) }} />
               <span className="truncate">{region.name}</span>
               <ChevronRight aria-hidden className={cn('ml-auto hidden h-3.5 w-3.5 shrink-0 opacity-0 lg:block', region.id === activeRegionId && 'opacity-60')} />
             </button>
@@ -358,9 +362,9 @@ export function GalaxyMapPage() {
         <div className="min-w-0">
           <div
             className="mb-4 flex items-center gap-3 rounded-lg border px-4 py-3"
-            style={{ borderColor: `${activeRegion.color}44`, background: `${activeRegion.color}15` }}
+            style={{ borderColor: tint(regionInk(activeRegion.color), 27), background: tint(regionInk(activeRegion.color), 8) }}
           >
-            <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: activeRegion.color }} />
+            <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: regionInk(activeRegion.color) }} />
             <div>
               <h2 className="font-semibold">{activeRegion.name}</h2>
               <p className="text-xs text-muted-foreground">{localize(activeRegion.country, locale)}</p>

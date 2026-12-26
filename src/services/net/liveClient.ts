@@ -1,7 +1,7 @@
 /**
  * Central live-data fetch client.
  *
- * Every live provider (football-data.org, TheSportsDB, ESPN, OpenLigaDB) routes
+ * Every live provider (ESPN, OpenLigaDB, TheSportsDB) routes
  * its requests through {@link fetchLiveJson} so the whole app shares one
  * reliability layer:
  *
@@ -9,19 +9,15 @@
  *   promise, so rapid navigation never fires the same upstream call twice.
  * - **Concurrency limit** — at most `maxConcurrent` requests run at once; the
  *   rest queue. This keeps bursty navigation from hammering the free tiers.
- * - **Per-host rate limit** — a sliding window per host (football-data.org's
- *   free tier allows 10 requests per minute).
  * - **Retry with backoff** — 5xx and network errors are retried with
  *   exponential backoff. A 429 is retried only when the upstream says the
- *   limit resets within a few seconds (`Retry-After` / football-data's
- *   `X-RequestCounter-Reset`); otherwise it fails fast instead of burning
- *   retries that cannot succeed. Caller aborts are never retried.
+ *   limit resets within a few seconds (`Retry-After`); otherwise it fails
+ *   fast instead of burning retries that cannot succeed. Caller aborts are never retried.
  * - **Timeout** — every attempt is aborted after `timeoutMs` so a hung upstream
  *   cannot hold a concurrency slot forever.
  *
- * The proxy owns the API keys, the shared upstream budget and a server cache
- * (proxy/SPEC.md); this client is the browser-side complement that prevents us
- * from reaching the proxy more often than we have to. When the proxy answers
+ * No source needs a key, so the browser may ask them directly. An optional proxy
+ * (proxy/SPEC.md) adds a server cache shared by all visitors. When it answers
  * with a stored copy because the upstream failed, `wasServedStale` reports it;
  * `fetchedAtOf` tells when the data left the provider, however long it sat in
  * a cache on the way here.
@@ -59,22 +55,11 @@ const DEFAULT_TIMEOUT_MS = 12_000
 const RETRY_BASE_MS = 500
 const RETRY_MAX_MS = 8000
 
-/**
- * Per-host request budget: at most `limit` request starts per `windowMs`.
- * Hosts not listed are unthrottled. Short bursts stay fast (the proxy cache
- * answers many of them); the 11th call within a minute waits for the window.
- */
-const HOST_RATE_LIMIT: Record<string, { limit: number; windowMs: number }> = {
-  'api.football-data.org': { limit: 10, windowMs: 60_000 },
-}
-
 const inFlight = new Map<string, Promise<unknown>>()
 /** Targets whose last answer was the proxy's stored copy (`x-proxy-cache: stale`). */
 const staleTargets = new Set<string>()
 /** When the last answer per target was fetched from the provider (epoch ms). */
 const fetchTimes = new Map<string, number>()
-/** Reserved start times per rate-limited host, oldest first. */
-const hostStarts = new Map<string, number[]>()
 
 let active = 0
 const waiters: Array<() => void> = []
@@ -109,39 +94,6 @@ function releaseSlot(): void {
   active -= 1
   const next = waiters.shift()
   if (next) next()
-}
-
-/**
- * Reserve a start time inside the host's sliding window and wait for it. The
- * slot is reserved synchronously so concurrent callers queue up behind each
- * other, and the wait happens *before* a concurrency slot is taken so a
- * rate-limited host never blocks requests to other hosts.
- */
-async function respectHostThrottle(host: string): Promise<number | undefined> {
-  const rule = HOST_RATE_LIMIT[host]
-  if (!rule) return undefined
-  const now = Date.now()
-  const starts = (hostStarts.get(host) ?? []).filter((start) => start > now - rule.windowMs)
-  // With `limit` starts in the window, the next may begin one window after
-  // the start `limit` places back.
-  const blocking = starts.length >= rule.limit ? starts[starts.length - rule.limit] : undefined
-  const nextStart = blocking === undefined ? now : Math.max(now, blocking + rule.windowMs)
-  starts.push(nextStart)
-  hostStarts.set(host, starts)
-  if (nextStart > now) await delay(nextStart - now)
-  return nextStart
-}
-
-/**
- * The proxy answered from its own cache (`x-proxy-cache: hit | stale`), so no
- * upstream request was spent: hand the reserved slot back. The proxy enforces
- * the real, shared upstream budget.
- */
-function releaseHostSlot(host: string, start: number | undefined): void {
-  if (start === undefined) return
-  const starts = hostStarts.get(host)
-  const index = starts?.indexOf(start) ?? -1
-  if (starts && index >= 0) starts.splice(index, 1)
 }
 
 function isAbortError(error: unknown): boolean {
@@ -189,7 +141,7 @@ function isRetryableStatus(status: number): boolean {
  * reset within RETRY_MAX_MS — an immediate retry would just be rejected again.
  */
 function rateLimitWaitMs(headers: Headers): number {
-  const value = headers.get('retry-after') ?? headers.get('x-requestcounter-reset')
+  const value = headers.get('retry-after')
   const seconds = value === null ? Number.NaN : Number(value)
   if (!Number.isFinite(seconds) || seconds < 0) return -1
   return seconds * 1000 <= RETRY_MAX_MS ? seconds * 1000 : -1
@@ -210,13 +162,9 @@ async function runOnce<T>(
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     // -1 means "do not retry"; a value >= 0 is the backoff delay before retry.
     let waitMs = -1
-    const reserved = await respectHostThrottle(host)
     await acquireSlot()
     try {
       const response = await fetchWithTimeout(doFetch, requestUrl, options.init, timeoutMs)
-      const proxyCache = response.headers.get('x-proxy-cache')
-      if (proxyCache === 'hit' || proxyCache === 'stale') releaseHostSlot(host, reserved)
-
       if (response.ok) {
         if (response.headers.get('x-proxy-cache') === 'stale') staleTargets.add(targetUrl)
         else staleTargets.delete(targetUrl)
@@ -288,12 +236,11 @@ export function fetchedAtOf(targetUrl: string): number {
   return fetchTimes.get(targetUrl) ?? Date.now()
 }
 
-/** Testing helper — clears dedupe + throttle state between test cases. */
+/** Testing helper — clears dedupe state between test cases. */
 export function __resetLiveClientState(): void {
   inFlight.clear()
   staleTargets.clear()
   fetchTimes.clear()
-  hostStarts.clear()
   waiters.length = 0
   active = 0
 }

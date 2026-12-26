@@ -34,6 +34,7 @@ export const queryKeys = {
   /** Ids of a league's clubs. */
   leagueClubs: (leagueId: LeagueId, season: string) => ['league-clubs', leagueId, season] as const,
   worldCup: (name: WorldCupQueryName, params: WorldCupQueryParams = {}) => ['world-cup-2026', name, params] as const,
+  playerPhotos: (leagueId: LeagueId) => ['player-photos', leagueId] as const,
   search: (query: string) => ['search', query] as const,
   proxyHealth: (url: string | null) => ['proxy-health', url] as const,
 }

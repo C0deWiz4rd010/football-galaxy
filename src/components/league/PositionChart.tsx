@@ -1,5 +1,6 @@
 import { CartesianGrid, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import { ChartTooltip } from '@/components/charts/ChartTooltip'
 import { axisTick, chartColors, clubLines, tooltipProps, useChartMotion } from '@/components/charts/chartTheme'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { JourneyStep } from '@/lib/seasonJourney'
@@ -31,7 +32,7 @@ export default function PositionChart({ steps, clubs, labels, current, onPick, d
           <XAxis dataKey="index" tick={axisTick} tickLine={false} tickFormatter={(index: number) => String(steps[index]?.matchday ?? index + 1)} minTickGap={12} />
           <YAxis reversed interval={0} domain={[1, total]} ticks={[1, Math.round(total / 4), Math.round(total / 2), Math.round((total * 3) / 4), total]} tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} />
           {current === undefined ? null : <ReferenceLine x={current} stroke={chartColors.muted} />}
-          <Tooltip {...tooltipProps} cursor={{ stroke: chartColors.muted, strokeDasharray: '3 3' }} labelFormatter={(index) => labels[Number(index)] ?? ''} formatter={(value, name) => [t('positionOf', { position: Number(value) }), name]} itemSorter={(item) => Number(item.value)} />
+          <Tooltip {...tooltipProps} content={<ChartTooltip />} cursor={{ stroke: chartColors.muted, strokeDasharray: '3 3' }} labelFormatter={(index) => labels[Number(index)] ?? ''} formatter={(value) => t('positionOf', { position: Number(value) })} itemSorter={(item) => Number(item.value)} />
           {clubs.map((club, slot) =>
             club ? (
               <Line key={club.id} {...motion} type="linear" dataKey={`c${club.id}`} name={club.name} stroke={clubLines[slot]} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: chartColors.surface, strokeWidth: 2 }}>
