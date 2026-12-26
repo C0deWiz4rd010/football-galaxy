@@ -1,126 +1,125 @@
-﻿import { useMemo } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router-dom'
 
-import { ArrowLeft, Heart, Shield, Sparkles, Users, Zap } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-
-import { FormLineChart } from '@/components/team/FormLineChart'
-import { TeamRadarChart } from '@/components/team/RadarChart'
+import { Shield, Sparkles, Star, Zap } from 'lucide-react'
+import { TeamMatchGoalsChart, TeamPointsTrendChart, TeamProfileRadar } from '@/components/team/TeamCharts'
+import { NextMatchCard } from '@/components/team/NextMatchCard'
+import { PositionHistory } from '@/components/team/PositionHistory'
 import { ResultsTimeline } from '@/components/team/ResultsTimeline'
+import { SeasonComparison } from '@/components/team/SeasonComparison'
 import { SquadTable } from '@/components/team/SquadTable'
+import { VenueRecord } from '@/components/team/VenueRecord'
+import { ClubCupCard } from '@/components/cup/ClubCupCard'
 import { PageWrapper } from '@/components/layout/PageWrapper'
 import { AssetImage } from '@/components/shared/AssetImage'
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { BackButton } from '@/components/shared/BackButton'
+import { MetricTile } from '@/components/shared/MetricTile'
+import { DetailSkeleton } from '@/components/shared/DetailSkeleton'
+import { Freshness } from '@/components/shared/Freshness'
+import { ErrorState, NotFoundState } from '@/components/shared/StatusStates'
 import { StaggerGrid, StaggerGridItem } from '@/components/shared/StaggerGrid'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLocale } from '@/contexts/LocaleContext'
 import { useFavorites } from '@/hooks/useFavorites'
-import { useFootballData } from '@/hooks/useFootballData'
-import { FormBadge } from '@/components/shared/FormBadge'
-import { getCrestSources, getPlayerPhotoSources } from '@/lib/assetSources'
-import { getFormScore } from '@/lib/player-ratings'
-import { formatMarketValue } from '@/lib/utils'
-import { createPlayerAvatar, createTeamCrest, initialsFromName } from '@/lib/visualAssets'
-import type { Match, Squad, Standing, Team } from '@/services/types'
+import { useUrlState } from '@/hooks/useUrlState'
+import { useClubCup } from '@/hooks/queries/cups'
+import { useLeagueTable, useRefreshLeagues, useSquad, useTeam, useTeamMatches } from '@/hooks/queries/football'
+import { isNotFoundError } from '@/services/errors'
+import { formFromMatches } from '@/services/footballData'
+import { FormDots } from '@/components/shared/FormDots'
+import { CompareButton } from '@/components/player/CompareButton'
+import { PlayerPhoto } from '@/components/shared/PlayerPhoto'
+import { getCrestSources } from '@/lib/assetSources'
+import { homeVenueOf, splitMatches } from '@/lib/matches'
+import { formatNumber } from '@/lib/utils'
+import { positionLabelKey } from '@/lib/positions'
+import { createTeamCrest, FALLBACK_TEAM_COLORS } from '@/lib/visualAssets'
+import { isLeagueId } from '@/lib/leagues'
+import { useEntityTitle } from '@/app/documentMeta'
 
-function TeamMetric({
-  label,
-  value,
-  helper,
-}: {
-  label: string
-  value: string
-  helper: string
-}) {
-  return (
-    <div className="surface-soft rounded-[1rem] p-3">
-      <p className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-semibold leading-none tracking-tight">{value}</p>
-      <p className="mt-1 truncate text-xs text-muted-foreground">{helper}</p>
-    </div>
-  )
-}
+const TABS = ['overview', 'squad', 'results', 'statistics', 'form'] as const
+type Tab = (typeof TABS)[number]
+
 export default function TeamDetail() {
-  const { t } = useLocale()
-  const navigate = useNavigate()
-  const { leagueId, teamId } = useParams()
-  const { data: team, isLoading } = useFootballData<Team>('getTeam', {
-    leagueId: leagueId as never,
-    teamId,
-  })
-  const { data: squad } = useFootballData<Squad>('getSquad', {
-    leagueId: leagueId as never,
-    teamId,
-  })
-  const { data: matches } = useFootballData<Match[]>('getMatches', {
-    leagueId: leagueId as never,
-  })
-  const { data: standings } = useFootballData<Standing[]>('getStandings', {
-    leagueId: leagueId as never,
-  })
+  const { locale, t } = useLocale()
+  const params = useParams()
+  const leagueId = isLeagueId(params.leagueId) ? params.leagueId : undefined
+  const teamId = params.teamId
+  const enabled = Boolean(leagueId && teamId)
+  const { data: team, isPending, error, refetch } = useTeam(leagueId, teamId)
+  useEntityTitle(team?.name)
+  const notFound = isNotFoundError(error)
+  const { data: squad } = useSquad(leagueId, teamId)
+  const { data: matches, isError, refetch: refetchMatches } = useTeamMatches(leagueId, teamId)
+  const scheduleMissing = isError && !matches
+  const european = useClubCup(teamId)
+  // The same table as on the league page, running matches included. Every club
+  // has its form there, so the radar's form axis compares like with like.
+  const { summary, matches: leagueMatches, official, live } = useLeagueTable(leagueId)
+  const standingsWithForm = live?.standings ?? official
+  const refresh = useRefreshLeagues(useMemo(() => (leagueId ? [leagueId] : []), [leagueId]))
   const favorites = useFavorites()
-  const teamMatches = useMemo(
-    () =>
-      !team
-        ? []
-        : (matches ?? []).filter(
-            (match) => match.homeTeam.id === team.id || match.awayTeam.id === team.id,
-          ),
-    [matches, team],
-  )
+  const [tab, setTab] = useUrlState<Tab>('tab', TABS, 'overview')
+  const { upcoming, results, calledOff } = useMemo(() => splitMatches(matches ?? []), [matches])
+  // Nothing before the league schedule is there: a cup match alone could be the wrong "next".
+  const next = useMemo(() => (matches ? splitMatches([...matches, ...(european.matches ?? [])]).upcoming[0] : undefined), [european.matches, matches])
 
-  if (isLoading || !team) {
+  if (!enabled || notFound) {
     return (
       <PageWrapper>
-        <LoadingSpinner />
+        <NotFoundState
+          title={t('teamNotFound')}
+          description={t('teamNotFoundDescription')}
+          backTo={leagueId ? `/${leagueId}` : '/'}
+          backLabel={t(leagueId ? 'backToLeague' : 'goHome')}
+        />
       </PageWrapper>
     )
   }
 
-  const players = squad?.players ?? team.squad ?? []
-  const standing = standings?.find((item) => item.team.id === team.id)
-  const squadValue = players.reduce(
-    (sum, player) => sum + player.marketValueEurCents,
-    0,
-  )
-  const averageAge =
-    players.length > 0
-      ? (players.reduce((sum, player) => sum + player.age, 0) / players.length).toFixed(1)
-      : '0.0'
-  const topRatedPlayer = players
-    .slice()
-    .sort(
-      (left, right) =>
-        getFormScore(right).score - getFormScore(left).score,
-    )[0]
-  const chartData = ['0-15', '16-30', '31-45+', '46-60', '61-75', '76-90+'].map(
-    (slot, index) => ({ slot, goals: 3 + index * 2, conceded: 1 + (index % 3) + index }),
-  )
+  if (error && !team) {
+    return (
+      <PageWrapper>
+        <ErrorState onRetry={() => void refetch()} />
+      </PageWrapper>
+    )
+  }
+
+  if (isPending || !team) {
+    return (
+      <PageWrapper>
+        <DetailSkeleton kind="team" backTo={`/${leagueId}`} />
+      </PageWrapper>
+    )
+  }
+
+  const players = squad?.players ?? []
+  const standing = standingsWithForm.find((item) => item.team.id === team.id)
+  const stadium = team.stadium ?? homeVenueOf(matches ?? [], team.id)
+  const recentForm = formFromMatches(matches ?? [], team.id)
+  const ages = players.map((player) => player.age).filter((age): age is number => typeof age === 'number')
+  const averageAge = ages.length > 0 ? formatNumber(ages.reduce((sum, age) => sum + age, 0) / ages.length, 1) : '-'
+  // Most goals and assists; nobody while the season has none.
+  const topPlayer = players
+    .filter((player) => player.stats.goals + player.stats.assists > 0)
+    .sort((a, b) => b.stats.goals + b.stats.assists - (a.stats.goals + a.stats.assists) || b.stats.goals - a.stats.goals)[0]
 
   return (
     <PageWrapper>
       <StaggerGrid className="space-y-4">
         <StaggerGridItem as="section"
-          className="stat-card overflow-hidden rounded-fg-xl p-5 text-white shadow-fg-4 sm:p-6"
+          className="stat-card relative overflow-hidden rounded-xl p-5 text-white shadow-fg-4 sm:p-6"
           style={{
-            background: `linear-gradient(135deg, ${team.primaryColor ?? '#0f766e'}, ${team.secondaryColor ?? '#0f172a'})`,
+            background: `linear-gradient(135deg, ${team.primaryColor ?? FALLBACK_TEAM_COLORS.primary}, ${team.secondaryColor ?? '#0f172a'})`,
           }}
         >
-          {/* Back button — sits in the top-left of the coloured hero card */}
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1.5 rounded-lg bg-black/20 px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-black/30 hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {t('back')}
-            </button>
-          </div>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
+          {/* Scrim: keeps white text readable on any club colours (white kits included). */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-black/35 via-black/40 to-black/55" />
+          <BackButton variant="icon" onMedia fallbackTo={`/${team.leagueId}`} className="relative mb-3" />
+          <div className="relative grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.72fr)]">
             <div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <AssetImage
@@ -129,14 +128,16 @@ export default function TeamDetail() {
                     ...getCrestSources(team),
                     createTeamCrest(
                       team.shortName,
-                      team.primaryColor ?? '#0f766e',
-                      team.secondaryColor ?? '#f8fafc',
+                      team.primaryColor,
+                      team.secondaryColor,
                       0,
                     ),
                   ]}
-                  alt={team.name}
-                  className="h-20 w-20 rounded-[1.3rem] object-cover ring-1 ring-white/20"
-                  loading="lazy"
+                  alt=""
+                  width={80}
+                  height={80}
+                  priority
+                  className="crest-tile h-20 w-20 rounded-lg bg-white/95 object-contain p-2 ring-1 ring-white/20"
                 />
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -145,232 +146,213 @@ export default function TeamDetail() {
                   </div>
                   <h1 className="mt-2 text-2xl font-semibold tracking-tight">{team.name}</h1>
                   <p className="mt-1 text-sm text-white/80">
-                    <Link
-                      to={`/${team.leagueId}/team/${team.id}/coach`}
-                      className="font-medium text-white hover:text-white/80"
-                    >
-                      {team.manager ?? t('coachPending')}
-                    </Link>{' '}
-                    {' / '}
-                    {team.stadium}
-                    {' / '}
-                    {team.capacity?.toLocaleString()} {t('seats')}
+                    {[
+                      stadium ? <span key="stadium">{stadium}</span> : null,
+                      team.capacity ? <span key="capacity">{team.capacity.toLocaleString(locale)} {t('seats')}</span> : null,
+                    ]
+                      .filter(Boolean)
+                      .flatMap((item, index) => (index ? [<span key={`sep-${index}`} aria-hidden> · </span>, item] : [item]))}
                   </p>
                 </div>
-                <motion.div whileTap={{ scale: 1.14 }}>
+                <div className="fg-press flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
-                    onClick={() => favorites.toggleTeam(team.id)}
+                    className="h-11"
+                    aria-pressed={favorites.isTeamFavorite(team.id)}
+                    onClick={() => favorites.toggleTeam({ id: team.id, leagueId: team.leagueId, name: team.name, image: team.crest })}
                   >
-                    <Heart
-                      className={
-                        favorites.isTeamFavorite(team.id)
-                          ? 'h-4 w-4 fill-red-500 text-red-500'
-                          : 'h-4 w-4'
-                      }
-                    />
+                    <Star className={favorites.isTeamFavorite(team.id) ? 'h-4 w-4 fill-current text-warning-fg' : 'h-4 w-4'} aria-hidden />
                     {t('follow')}
                   </Button>
-                </motion.div>
+                  <CompareButton to={`/compare?mode=teams&t1=${team.id}&tl1=${team.leagueId}`} />
+                </div>
               </div>
 
-              <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
-                <TeamMetric
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <MetricTile
+                  onMedia
                   label={t('leaguePosition')}
                   value={standing ? `#${standing.position}` : '-'}
                   helper={standing ? t('pointsLabel', { count: standing.points }) : t('noTableContext')}
                 />
-                <TeamMetric
+                <MetricTile
+                  onMedia
                   label={t('squadSize')}
                   value={String(players.length)}
                   helper={t('averageAgeLabel', { age: averageAge })}
                 />
-                <TeamMetric
-                  label={t('squadValue')}
-                  value={formatMarketValue(squadValue)}
-                  helper={t('blendedEstimate')}
+                <MetricTile
+                  onMedia
+                  label={t('goalsPerGame')}
+                  value={standing && standing.played > 0 ? formatNumber(standing.goalsFor / standing.played, 2) : '-'}
+                  helper={
+                    standing && standing.played > 0
+                      ? t('pointsPerGameLabel', { value: formatNumber(standing.points / standing.played, 2) })
+                      : t('waitingForData')
+                  }
                 />
-                <TeamMetric
+                <MetricTile
+                  onMedia
                   label={t('goalDifference')}
-                  value={standing ? `${standing.goalDifference}` : '-'}
+                  value={standing ? `${standing.goalDifference > 0 ? '+' : ''}${standing.goalDifference}`.replace('-', '−') : '-'}
                   helper={standing ? t('goalsForAgainst', { forCount: standing.goalsFor, against: standing.goalsAgainst }) : t('waitingForData')}
                 />
               </div>
             </div>
 
-            <section className="rounded-[1.2rem] border border-white/12 bg-black/18 p-4">
+            <section className="rounded-lg border border-white/12 bg-black/18 p-4">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-white/60">
-                    {t('teamSpotlight')}
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold">
-                    {topRatedPlayer ? topRatedPlayer.name : t('noStandoutYet')}
-                  </h2>
-                </div>
+                <h2 className="text-lg font-semibold">{t('teamSpotlight')}</h2>
                 <Sparkles className="h-5 w-5 text-white/60" />
               </div>
-              {topRatedPlayer ? (
+              {topPlayer ? (
                 <div className="mt-3 space-y-3">
                   <Link
-                    to={`/${topRatedPlayer.leagueId}/player/${topRatedPlayer.id}`}
+                    to={`/${topPlayer.leagueId}/player/${topPlayer.id}`}
                     className="flex items-center gap-3 hover:text-white/80"
                   >
-                    <AssetImage
-                      src={topRatedPlayer.photo}
-                      fallbackSrc={[
-                        ...getPlayerPhotoSources(topRatedPlayer),
-                        createPlayerAvatar(initialsFromName(topRatedPlayer.name), team.primaryColor ?? '#0f766e'),
-                      ]}
-                      alt={topRatedPlayer.name}
-                      className="h-14 w-14 rounded-[1rem] object-cover ring-1 ring-white/15"
-                      loading="lazy"
-                    />
+                    <PlayerPhoto player={topPlayer} color={team.primaryColor} size={56} className="rounded-lg ring-1 ring-white/15" />
                     <div>
-                      <p className="text-base font-semibold">{topRatedPlayer.name}</p>
-                      <p className="text-sm text-white/75 flex items-center gap-2">
-                        {topRatedPlayer.position}
-                        <FormBadge player={topRatedPlayer} variant="full" className="bg-white/15 border-white/20 text-white" />
-                      </p>
+                      <p className="text-base font-semibold">{topPlayer.name}</p>
+                      <p className="text-sm text-white/75">{t(positionLabelKey[topPlayer.position])}</p>
                     </div>
                   </Link>
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">{t('goals')}</p>
-                      <p className="mt-1 text-xl font-semibold">{topRatedPlayer.stats.goals}</p>
+                    <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('goals')}</p>
+                      <p className="mt-1 text-xl font-semibold">{topPlayer.stats.goals}</p>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">{t('assists')}</p>
-                      <p className="mt-1 text-xl font-semibold">{topRatedPlayer.stats.assists}</p>
+                    <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('assists')}</p>
+                      <p className="mt-1 text-xl font-semibold">{topPlayer.stats.assists}</p>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-white/6 p-2.5">
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">{t('formShort')}</p>
-                      <p className="mt-1 text-sm font-semibold">{getFormScore(topRatedPlayer).label}</p>
+                    <div className="rounded-md border border-white/10 bg-white/6 p-2.5">
+                      <p className="text-2xs uppercase tracking-tight text-white/60 sm:tracking-eyebrow">{t('colApps')}</p>
+                      <p className="mt-1 text-xl font-semibold">{topPlayer.stats.appearances}</p>
                     </div>
                   </div>
                   <Link
-                    to={`/${topRatedPlayer.leagueId}/player/${topRatedPlayer.id}`}
-                    className="inline-flex items-center gap-2 text-sm font-medium text-white hover:text-white/80"
+                    to={`/${topPlayer.leagueId}/player/${topPlayer.id}`}
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-white hover:text-white/80"
                   >
                     {t('openPlayerProfile')}
                     <Zap className="h-4 w-4" />
                   </Link>
                 </div>
-              ) : null}
+              ) : (
+                <p className="mt-2 text-sm text-white/75">{t('noStandoutYet')}</p>
+              )}
             </section>
           </div>
         </StaggerGridItem>
 
         <StaggerGridItem>
-        <Tabs defaultValue="overview">
-          <div className="overflow-x-auto pb-1">
-            <TabsList className="min-w-max">
-              <TabsTrigger value="overview">{t('tabOverview')}</TabsTrigger>
-              <TabsTrigger value="squad">{t('tabSquad')}</TabsTrigger>
-              <TabsTrigger value="results">{t('tabResults')}</TabsTrigger>
-              <TabsTrigger value="statistics">{t('tabStatistics')}</TabsTrigger>
-              <TabsTrigger value="form">{t('tabForm')}</TabsTrigger>
-            </TabsList>
-          </div>
+        <Freshness
+          fetchedAt={summary.data?.lastUpdated}
+          servedStale={summary.data?.servedStale}
+          source={summary.data?.source}
+          isFetching={summary.isFetching}
+          onRefresh={refresh}
+          className="mb-3"
+        />
+        <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+            {([['overview', 'tabOverview'], ['squad', 'tabSquad'], ['results', 'tabResults'], ['statistics', 'tabStatistics'], ['form', 'tabForm']] as const).map(([value, labelKey]) => (
+              <TabsTrigger key={value} value={value} className="flex-1 px-1.5 text-[0.8125rem] sm:px-4 sm:text-sm">{t(labelKey)}</TabsTrigger>
+            ))}
+          </TabsList>
 
-          <TabsContent value="overview" className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.9fr)]">
-            <section className="stat-card">
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('clubIdentity')}</p>
-                  <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('atAGlance')}</h2>
-                </div>
-                <Users className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="surface-soft rounded-[1.3rem] p-4">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{t('manager')}</p>
-                  <Link
-                    to={`/${team.leagueId}/team/${team.id}/coach`}
-                    className="mt-2 inline-block text-lg font-semibold hover:text-primary"
-                  >
-                    {team.manager ?? t('coachPending')}
-                  </Link>
-                </div>
-                <div className="surface-soft rounded-[1.3rem] p-4">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{t('homeGround')}</p>
-                  <p className="mt-2 text-lg font-semibold">{team.stadium}</p>
-                </div>
-                <div className="surface-soft rounded-[1.3rem] p-4">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{t('momentum')}</p>
-                  <p className="mt-2 text-lg font-semibold">
-                    {standing ? t('winsInLastFive', { count: standing.form.filter((item) => item.result === 'W').length }) : t('noTrendYet')}
-                  </p>
-                </div>
-                <div className="surface-soft rounded-[1.3rem] p-4">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{t('bestCurrentEdge')}</p>
-                  <p className="mt-2 text-lg font-semibold">
-                    {standing && standing.goalsFor >= standing.goalsAgainst ? t('attackingOutput') : t('defensiveRecovery')}
-                  </p>
-                </div>
-              </div>
-            </section>
+          <TabsContent value="overview" className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.9fr)]">
+            <div className="grid content-start gap-4">
+              <NextMatchCard match={next} standings={standingsWithForm} isPending={!matches} onRetry={scheduleMissing ? () => void refetchMatches() : undefined} />
+              <section className="stat-card" aria-labelledby="club-facts-heading">
+                <h2 id="club-facts-heading" className="text-lg font-semibold tracking-tight">{t('atAGlance')}</h2>
+                <dl className="mt-1 divide-y divide-border/50 text-sm">
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{t('homeGround')}</dt>
+                    <dd className="text-right font-medium">{stadium ?? t(matches || scheduleMissing ? 'notAvailable' : 'loading')}</dd>
+                  </div>
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{t('formLastFive')}</dt>
+                    <dd>{recentForm.length ? <FormDots form={recentForm} leagueId={team.leagueId} /> : t(matches ? 'noTrendYet' : scheduleMissing ? 'notLoaded' : 'loading')}</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
 
             <section className="stat-card">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('shotMapProxy')}</p>
-                  <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('scoringWindows')}</h2>
+                  <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">{t('recentForm')}</p>
+                  <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('goalsPerMatchTitle')}</h2>
                 </div>
                 <Shield className="h-5 w-5 text-muted-foreground" />
               </div>
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={chartData}>
-                  <XAxis dataKey="slot" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="goals" fill="hsl(var(--primary))" animationDuration={600} />
-                  <Bar dataKey="conceded" fill="hsl(var(--destructive))" animationDuration={600} />
-                </BarChart>
-              </ResponsiveContainer>
+              {matches ? (
+                <TeamMatchGoalsChart matches={matches} team={team} limit={6} />
+              ) : scheduleMissing ? (
+                <p className="text-sm text-warning-fg">{t('playerLogFailed')}</p>
+              ) : (
+                <Skeleton className="h-56" />
+              )}
             </section>
+            <div className="empty:hidden lg:col-span-2">
+              <ClubCupCard european={european} />
+            </div>
           </TabsContent>
 
           <TabsContent value="squad" className="stat-card">
-            <SquadTable players={players} />
+            <SquadTable players={players} color={team.primaryColor} />
           </TabsContent>
 
-          <TabsContent value="results" className="stat-card">
-            <ResultsTimeline matches={teamMatches} team={team} />
+          {scheduleMissing && ['results', 'statistics', 'form'].includes(tab) ? (
+            <TabsContent value={tab}>
+              <ErrorState onRetry={() => void refetchMatches()} />
+            </TabsContent>
+          ) : (
+          <>
+          <TabsContent value="results" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <div className="empty:hidden lg:order-last lg:col-span-2">
+              <ClubCupCard european={european} />
+            </div>
+            <section className="stat-card" aria-labelledby="team-next-heading">
+              <h2 id="team-next-heading" className="mb-4 text-lg font-semibold tracking-tight">{t('nextMatches')}</h2>
+              <ResultsTimeline matches={[...upcoming.slice(0, 8), ...calledOff]} team={team} />
+            </section>
+            <section className="stat-card" aria-labelledby="team-results-heading">
+              <h2 id="team-results-heading" className="mb-4 text-lg font-semibold tracking-tight">{t('tabResults')}</h2>
+              <ResultsTimeline matches={results} team={team} />
+            </section>
           </TabsContent>
 
-          <TabsContent value="statistics" className="grid gap-4">
+          <TabsContent value="statistics" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <VenueRecord teamId={team.id} matches={leagueMatches} standings={standingsWithForm} />
+            <SeasonComparison leagueId={team.leagueId} teamId={team.id} matches={matches} />
             <div className="stat-card">
               <div className="mb-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('shapeProfile')}</p>
+                <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">{t('leagueProfile')}</p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('teamRadar')}</h2>
               </div>
-              <TeamRadarChart />
+              <TeamProfileRadar standing={standingsWithForm.find((row) => row.team.id === team.id)} standings={standingsWithForm} />
             </div>
             <div className="stat-card">
               <div className="mb-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('goalTimeline')}</p>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('gameStatePressure')}</h2>
+                <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">{t('seasonProgress')}</p>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('goalsPerMatchTitle')}</h2>
               </div>
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={chartData}>
-                  <XAxis dataKey="slot" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="goals" fill="hsl(var(--primary))" animationDuration={600} />
-                  <Bar dataKey="conceded" fill="#f87171" animationDuration={600} />
-                </BarChart>
-              </ResponsiveContainer>
+              <TeamMatchGoalsChart matches={matches ?? []} team={team} />
             </div>
           </TabsContent>
 
-          <TabsContent value="form" className="stat-card">
-            <div className="mb-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('trendLine')}</p>
-              <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('recentForm')}</h2>
-            </div>
-            <FormLineChart />
+          <TabsContent value="form" className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            <PositionHistory team={team} matches={leagueMatches} standings={official} />
+            <section className="stat-card" aria-labelledby="points-trend-heading">
+              <h2 id="points-trend-heading" className="mb-3 text-lg font-semibold tracking-tight">{t('pointsTrend')}</h2>
+              <TeamPointsTrendChart matches={matches ?? []} team={team} />
+            </section>
           </TabsContent>
+          </>
+          )}
         </Tabs>
         </StaggerGridItem>
       </StaggerGrid>

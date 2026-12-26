@@ -1,40 +1,54 @@
-import { Link } from 'react-router-dom'
-
-import { Badge } from '@/components/ui/badge'
-import { AssetImage } from '@/components/shared/AssetImage'
-import { getCrestSources } from '@/lib/assetSources'
-import { formatDate } from '@/lib/utils'
-import { createTeamCrest } from '@/lib/visualAssets'
+import { MatchLink } from '@/components/league/MatchLink'
+import { calledOffKey, kickoffLabel, liveClock } from '@/components/league/matchLabels'
+import { resultTone } from '@/components/league/tableStyles'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { TeamCrest } from '@/components/shared/TeamCrest'
+import { useLocale } from '@/contexts/LocaleContext'
+import { cn, formatDate } from '@/lib/utils'
 import type { Match, Team } from '@/services/types'
 
+/** A club's matches, one calm row each: opponent, venue and date, result and score (home side first, as everywhere). The row opens the match. */
 export function ResultsTimeline({ matches, team }: { matches: Match[]; team?: Team }) {
+  const { t } = useLocale()
+
+  if (!matches.length) {
+    return <EmptyState title={t('noMatchContext')} description={t('noMatchContextHint')} className="min-h-0 border-0 p-0" />
+  }
+
   return (
-    <ol className="relative space-y-4 before:absolute before:left-4 before:top-2 before:h-full before:w-px before:bg-border">
+    <ol className="divide-y divide-border/50">
       {matches.map((match) => {
         const isHome = team?.id === match.homeTeam.id
         const opponent = isHome ? match.awayTeam : match.homeTeam
-        const goalsFor = isHome ? match.homeScore ?? 0 : match.awayScore ?? 0
-        const goalsAgainst = isHome ? match.awayScore ?? 0 : match.homeScore ?? 0
-        const result = goalsFor > goalsAgainst ? 'W' : goalsFor === goalsAgainst ? 'D' : 'L'
+        const goalsFor = isHome ? match.homeScore : match.awayScore
+        const goalsAgainst = isHome ? match.awayScore : match.homeScore
+        const hasScore = (match.status === 'LIVE' || match.status === 'FINISHED') && typeof goalsFor === 'number' && typeof goalsAgainst === 'number'
+        const result = !hasScore || match.status !== 'FINISHED' ? null : goalsFor > goalsAgainst ? 'W' : goalsFor === goalsAgainst ? 'D' : 'L'
+        const score = hasScore ? `${match.homeScore}:${match.awayScore}` : '–'
+        const isLive = match.status === 'LIVE'
         return (
-          <li key={match.id} className="relative pl-10">
-            <span className="absolute left-2 top-4 h-4 w-4 rounded-full bg-primary ring-4 ring-background" />
-            <div className="rounded-lg border bg-card p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-muted-foreground">{formatDate(match.utcDate)} | Matchday {match.matchday}</p>
-                <Badge className={result === 'W' ? 'bg-green-900 text-green-50' : result === 'D' ? 'bg-yellow-900 text-yellow-50' : 'bg-red-900 text-red-50'}>{result}</Badge>
-              </div>
-              <div className="mt-3 flex items-center gap-3">
-                <Link
-                  to={`/${opponent.leagueId}/team/${opponent.id}`}
-                  className="flex min-w-0 items-center gap-3 hover:text-primary"
-                >
-                  <AssetImage src={opponent.crest} fallbackSrc={[...getCrestSources(opponent), createTeamCrest(opponent.shortName, opponent.primaryColor ?? '#0f766e', opponent.secondaryColor ?? '#f8fafc', match.matchday)]} alt={opponent.name} className="h-8 w-8 rounded object-cover" loading="lazy" />
-                  <span className="min-w-0 truncate">{opponent.name}</span>
-                </Link>
-                <span className="ml-auto font-mono text-lg">{goalsFor}-{goalsAgainst}</span>
-              </div>
+          <li key={match.id} className="relative flex min-h-14 items-center gap-3 rounded-sm hover:bg-foreground/4 compact:min-h-11">
+            <TeamCrest team={opponent} size={28} />
+            <div className="min-w-0 flex-1 py-1">
+              <p className="truncate text-sm font-medium">{opponent.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {[
+                  t(isHome ? 'scopeHome' : 'scopeAway'),
+                  match.status === 'SCHEDULED' ? kickoffLabel(match, t) : formatDate(match.utcDate),
+                  match.matchday > 0 && `${t('matchday')} ${match.matchday}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             </div>
+            {match.status === 'POSTPONED' ? <span className="text-xs font-medium text-warning-fg">{t(calledOffKey(match.calledOff))}</span> : null}
+            {isLive ? <span className="text-xs font-semibold text-live">{liveClock(match, t)}</span> : null}
+            <MatchLink match={match} text={score} className={cn('min-w-8 text-right font-mono font-semibold tabular-nums', isLive && 'text-live', !hasScore && 'text-muted-foreground')}>
+              {score}
+            </MatchLink>
+            {result ? (
+              <span className={cn('grid size-[1.125rem] shrink-0 place-items-center rounded-xs text-2xs font-bold leading-none', resultTone[result])}>{t(`result${result}`)}</span>
+            ) : null}
           </li>
         )
       })}

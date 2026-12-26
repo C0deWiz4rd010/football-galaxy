@@ -1,38 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import * as premierLeagueData from '@/data/mock/premier-league'
+import { makePlayer } from '@/test/fixtures'
 
-import { getFormScore } from './player-ratings'
+import { playerTraits } from './player-ratings'
 
-describe('getFormScore', () => {
-  it('returns a bounded score with a valid label and traits', () => {
-    const player = premierLeagueData.teams[0]!.squad![8]!
-
-    const form = getFormScore(player)
-
-    expect(form.score).toBeGreaterThanOrEqual(0)
-    expect(form.score).toBeLessThanOrEqual(99)
-    expect(['Top Form', 'In Form', 'Steady', 'Cold']).toContain(form.label)
-    expect(Array.isArray(form.traits)).toBe(true)
+describe('playerTraits', () => {
+  it('describes a scorer from the season totals, with at most three words', () => {
+    const traits = playerTraits(makePlayer({ age: 20, stats: { appearances: 10, starts: 10, goals: 9, assists: 5 } }))
+    expect(traits).toEqual(['Clinical Finisher', 'Chance Creator', 'Workhorse'])
   })
 
-  it('ranks a productive striker above a low-output player', () => {
-    const squad = premierLeagueData.teams[0]!.squad!
-    const productive = squad.reduce((best, player) =>
-      player.stats.goals + player.stats.assists >
-      best.stats.goals + best.stats.assists
-        ? player
-        : best,
-    )
-    const quiet = squad.reduce((min, player) =>
-      player.stats.goals + player.stats.assists <
-      min.stats.goals + min.stats.assists
-        ? player
-        : min,
-    )
-
-    expect(getFormScore(productive).score).toBeGreaterThanOrEqual(
-      getFormScore(quiet).score,
-    )
+  it('needs a few appearances before it calls a defender composed', () => {
+    const defender = (appearances: number) => makePlayer({ position: 'DF', stats: { appearances, starts: 0, goals: 0, assists: 0, yellowCards: 0 } })
+    expect(playerTraits(defender(0))).toEqual([])
+    expect(playerTraits(defender(8))).toEqual(['Composed Defender'])
   })
 })

@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 
+declare const __APP_VERSION__: string
+
 interface ImportMetaEnv {
-  readonly VITE_THESPORTSDB_API_BASE_URL?: string
-  readonly VITE_THESPORTSDB_API_KEY?: string
+  /** Optional public URL of a live-data proxy, e.g. https://example.com/api/live.php */
+  readonly VITE_LIVE_DATA_PROXY_URL?: string
 }
 
 interface ImportMeta {

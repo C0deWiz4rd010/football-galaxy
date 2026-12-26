@@ -1,15 +1,16 @@
+import { DEV_PROXY_URL, normalizeProxyBase } from './proxyUrl'
+
 export interface LiveProxyConfig {
   baseUrl?: string
   isEnabled: boolean
 }
 
+/** Without a proxy the browser asks the sources itself; all of them are free, need no key and allow it. */
 export function getLiveProxyConfig(): LiveProxyConfig {
-  const configured =
+  const baseUrl = normalizeProxyBase(
     import.meta.env.VITE_LIVE_DATA_PROXY_URL?.trim() ||
-    (import.meta.env.DEV && import.meta.env.VITE_DISABLE_DEV_LIVE_PROXY !== 'true'
-      ? 'http://localhost:8787/api/live'
-      : '')
-  const baseUrl = configured ? configured.replace(/\/$/, '') : undefined
+      (import.meta.env.MODE === 'proxy' ? DEV_PROXY_URL : ''),
+  )
 
   return {
     baseUrl,

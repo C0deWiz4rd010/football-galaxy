@@ -1,0 +1,206 @@
+{
+ "_source": "ESPN summary of the 2026 final, trimmed",
+ "header": {
+  "id": "401862897",
+  "timeValid": true,
+  "season": {
+   "name": "2025-26 UEFA Champions League, Final"
+  },
+  "league": {
+   "slug": "uefa.champions"
+  },
+  "competitions": [
+   {
+    "date": "2026-05-30T16:00Z",
+    "status": {
+     "type": {
+      "id": "47",
+      "name": "STATUS_FINAL_PEN",
+      "state": "post",
+      "completed": true,
+      "description": "Final Score - After Penalties",
+      "detail": "FT-Pens",
+      "shortDetail": "FT-Pens"
+     }
+    },
+    "competitors": [
+     {
+      "id": "160",
+      "homeAway": "home",
+      "score": "1",
+      "shootoutScore": 4,
+      "team": {
+       "id": "160",
+       "displayName": "Paris Saint-Germain",
+       "abbreviation": "PSG",
+       "color": "011F68"
+      }
+     },
+     {
+      "id": "359",
+      "homeAway": "away",
+      "score": "1",
+      "shootoutScore": 3,
+      "team": {
+       "id": "359",
+       "displayName": "Arsenal",
+       "abbreviation": "ARS",
+       "color": "e20520"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "keyEvents": [
+  {
+   "id": "47783777",
+   "type": {
+    "type": "kickoff"
+   },
+   "clock": {
+    "displayValue": ""
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47783787",
+   "type": {
+    "type": "goal"
+   },
+   "clock": {
+    "displayValue": "6'"
+   },
+   "scoringPlay": true,
+   "shootout": false,
+   "team": {
+    "id": "359"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "id": "231182",
+      "displayName": "Kai Havertz"
+     }
+    },
+    {
+     "athlete": {
+      "id": "174980",
+      "displayName": "Leandro Trossard"
+     }
+    }
+   ]
+  },
+  {
+   "id": "47783856",
+   "type": {
+    "type": "halftime"
+   },
+   "clock": {
+    "displayValue": "45'+7'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47783861",
+   "type": {
+    "type": "start-2nd-half"
+   },
+   "clock": {
+    "displayValue": "45'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47783898",
+   "type": {
+    "type": "penalty---scored"
+   },
+   "clock": {
+    "displayValue": "65'"
+   },
+   "scoringPlay": true,
+   "shootout": false,
+   "team": {
+    "id": "160"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "id": "229744",
+      "displayName": "Ousmane Dembélé"
+     }
+    }
+   ]
+  },
+  {
+   "id": "47783989",
+   "type": {
+    "type": "end-regular-time"
+   },
+   "clock": {
+    "displayValue": "90'+8'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47783998",
+   "type": {
+    "type": "start-extra-time"
+   },
+   "clock": {
+    "displayValue": "90'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47784041",
+   "type": {
+    "type": "start-2nd-half-extra-time"
+   },
+   "clock": {
+    "displayValue": "105'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47784077",
+   "type": {
+    "type": "end-extra-time"
+   },
+   "clock": {
+    "displayValue": "120'+2'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47784089",
+   "type": {
+    "type": "start-shootout"
+   },
+   "clock": {
+    "displayValue": "120'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  },
+  {
+   "id": "47784129",
+   "type": {
+    "type": "end-match"
+   },
+   "clock": {
+    "displayValue": "120'"
+   },
+   "scoringPlay": false,
+   "shootout": false
+  }
+ ]
+}
