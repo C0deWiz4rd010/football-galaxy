@@ -376,4 +376,4 @@ Vorgabe: Die Seite soll mit freien Quellen und ohne API-Schlüssel laufen.
 
 **Live-Fund:** Zwischen Bekanntgabe der Aufstellung und Anpfiff schickt ESPN Einwechslungen als Objekt. Damit fielen vor jedem Spiel alle Details aus. Behoben; ein unlesbarer Teil der Antwort reißt außerdem nicht mehr die ganze Spielseite mit.
 
-**Geprüft:** Lint, Typprüfung, 327 Tests, Proxy-Vertragstest mit Netz, Build für GitHub Pages ohne Proxy. `verify:data`: keine Abweichung in allen fünf Ligen. 1782 Bilder auf 58 Seiten ohne Ausfall. Echtes Livespiel Hull–Liverpool (26.12.2026) ohne Proxy: Anpfiff, Minute, Aufstellungen, Statistik und Wirkung auf die Tabelle.
+**Geprüft:** Lint, Typprüfung, 327 Tests, Proxy-Vertragstest mit Netz, Build für GitHub Pages ohne Proxy. `verify:data`: keine Abweichung in allen fünf Ligen. 1782 Bilder auf 58 Seiten ohne Ausfall. Echtes Livespiel Hull–Liverpool (26.12.2026) ohne Proxy: Anpfiff, Minute, Aufstellungen, Statistik und Wirkung auf die Tabelle. Das 0:1 stand 11 Sekunden nach ESPN auf der öffentlichen Seite.
